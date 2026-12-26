@@ -26,7 +26,7 @@ export type Shape = {
   flow: string;
   /** Two bars across the stream: this child came by adoption. */
   lock: string;
-  label: { d: string; text: string; dates: string; size: number; length: number } | null;
+  label: { d: string; text: string; dates: string; size: number; length: number; /** Where it starts, below the spring. */ drop: number } | null;
 };
 
 type Point = [number, number];
@@ -137,7 +137,7 @@ export function shapeOf(river: River, band: Band, index: Index, crossings: numbe
       const head: Point = [a[0] + ((b[0] - a[0]) * (best.from - a[1])) / (b[1] - a[1] || 1), best.from];
       labelFrom = next - 1;
       labelTo = Math.min(last, next + Math.ceil((best.total + 16) / unit) + 1);
-      label = { d: curve([head, ...middle.slice(next, labelTo + 3)]), text: best.text, dates: best.withDates ? dates : '', size, length: best.total };
+      label = { d: curve([head, ...middle.slice(next, labelTo + 3)]), text: best.text, dates: best.withDates ? dates : '', size, length: best.total, drop: best.from - topY };
     }
   }
 
@@ -267,15 +267,35 @@ export function regionKeys(river: River): RegionKey[] {
 
 /** A river part way between 2 layouts, for moving water. */
 export function blendRivers(before: River, after: River, t: number): River {
+  if (before.step !== after.step) return after;
+  const shift = Math.round((before.minYear - after.minYear) / after.step);
+  const rank = new Map(after.order.map((id, i) => [id, i]));
+  /** The closest stream that was already there, to ride beside. */
+  const beside = (band: Band) => {
+    const at = rank.get(band.id) ?? 0;
+    for (let step = 1; step < after.order.length; step += 1) {
+      for (const i of [at - step, at + step]) {
+        const other = after.byId.get(after.order[i]!);
+        if (other && before.byId.has(other.id) && other.first <= band.first && other.first + other.x.length > band.first) return other;
+      }
+    }
+    return null;
+  };
   const bands = after.bands.map((band) => {
     const old = before.byId.get(band.id);
-    if (before.step !== after.step) return band;
     if (!old) {
       // New water runs down from its spring.
       const count = Math.max(2, Math.ceil(band.x.length * t));
-      return { ...band, x: band.x.slice(0, count), w: band.w.slice(0, count).map((w) => w * Math.min(1, 0.3 + t)) };
+      const guide = beside(band);
+      const was = guide && before.byId.get(guide.id)!;
+      const drift = (k: number) => {
+        if (!guide || !was) return 0;
+        const row = Math.min(guide.x.length - 1, k + band.first - guide.first);
+        const then = Math.max(0, Math.min(was.x.length - 1, row + guide.first - was.first - shift));
+        return (was.x[then]! - guide.x[row]!) * (1 - t);
+      };
+      return { ...band, x: band.x.slice(0, count).map((x, k) => x + drift(k)), w: band.w.slice(0, count).map((w) => w * Math.min(1, 0.3 + t)) };
     }
-    const shift = Math.round((before.minYear - after.minYear) / after.step);
     const at = (list: number[], k: number) => list[Math.max(0, Math.min(list.length - 1, k + band.first - old.first - shift))]!;
     return { ...band, x: band.x.map((x, k) => at(old.x, k) * (1 - t) + x * t), w: band.w.map((w, k) => at(old.w, k) * (1 - t) + w * t) };
   });

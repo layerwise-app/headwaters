@@ -57,10 +57,17 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   const scroller = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const place = useRef<Painting['place']['current']>({ zoom: 1, padTop: 0, padLeft: () => 0 });
-  const fill = useRef<Painting['fill']['current']>(() => ({ water: config.colors.paper, ink: config.colors.ink }));
-  const drawn = useRef(0);
-  const [painting] = useState<Painting>(() => ({ canvas, scroller, place, fill, drawn }));
-  const { river, painted } = useMovingRiver(target, painting);
+  const fill = useRef<Painting['fill']['current']>({ of: () => ({ water: config.colors.paper, ink: config.colors.ink, bank: 0.9 }) });
+  const name = useRef<Painting['name']['current']>(() => null);
+  const [painting] = useState<Painting>(() => ({ canvas, scroller, place, fill, name }));
+  const lit = useMemo(() => {
+    if (relation && relation.path.length > 1) return new Set(relation.path);
+    if (!chosen || !index.people.has(chosen)) return null;
+    const set = new Set([chosen, ...ancestorsOf(index, chosen), ...descendantsOf(index, chosen)]);
+    for (const band of target.bands) if (band.dryFor && set.has(band.dryFor.childId) && !descendantsOf(index, chosen).has(band.dryFor.childId)) set.add(band.id);
+    return set;
+  }, [relation, chosen, index, target]);
+  const { river, painted } = useMovingRiver(target, lit, painting);
   const titleRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -258,13 +265,6 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     [show, zoomAt, fitZoom, target, settle]
   );
 
-  const lit = useMemo(() => {
-    if (relation && relation.path.length > 1) return new Set(relation.path);
-    if (!chosen || !index.people.has(chosen)) return null;
-    const set = new Set([chosen, ...ancestorsOf(index, chosen), ...descendantsOf(index, chosen)]);
-    for (const band of target.bands) if (band.dryFor && set.has(band.dryFor.childId) && !descendantsOf(index, chosen).has(band.dryFor.childId)) set.add(band.id);
-    return set;
-  }, [relation, chosen, index, target]);
 
   const links = useMemo(() => linkShapes(river), [river]);
   const crossings = useMemo(() => crossingsOf(target, linkShapes(target)), [target]);
@@ -293,11 +293,20 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     return Math.max(mid, band.x[0]!) + 160 > world.left && Math.min(mid, band.x[0]!) - 160 < world.right;
   });
   place.current = { zoom, padTop, padLeft: padFor };
-  drawn.current = visible.length;
-  fill.current = (id, region) => {
+  const colorOf: Painting['fill']['current']['of'] = (id, region) => {
     const pale = Boolean(lit && !lit.has(id));
     const color = pale ? config.colors.pale : fillFor(keys, region);
-    return { water: color.startsWith('url') ? '#f1f1f1' : color, ink: pale ? '#c3c9c7' : config.colors.ink };
+    return { water: color.startsWith('url') ? '#f1f1f1' : color, ink: pale ? config.colors.paleInk : config.colors.ink, bank: id === chosen ? 2.6 : 0.9 };
+  };
+  fill.current = { of: colorOf };
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const settled = useMemo(() => new Map<string, Shape>(), [target, index]);
+  name.current = (id) => {
+    const band = target.byId.get(id);
+    if (!band) return null;
+    let made = settled.get(id);
+    if (!made) settled.set(id, (made = shapeOf(target, band, index, crossings.get(id))));
+    return made.label && { label: made.label, top: made.top, ink: lit && !lit.has(id) ? '#5f6865' : config.colors.ink };
   };
   const trace = useMemo(() => (relation && relation.path.length > 1 ? traceLine(target, relation.path, relation.steps) : ''), [relation, target]);
 
@@ -494,7 +503,7 @@ function DryLabel({ shape, text }: { shape: Shape; text: string }) {
 }
 
 function LinkLine({ link, fill, pale }: { link: LinkShape; fill: string; pale: boolean }) {
-  const ink = pale ? '#c3c9c7' : config.colors.ink;
+  const ink = pale ? config.colors.paleInk : config.colors.ink;
   return (
     <g fill='none'>
       <title>{link.text}</title>

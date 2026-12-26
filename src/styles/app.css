@@ -142,14 +142,10 @@
     cursor: pointer;
     outline: none;
   }
-  .stream .water {
-    transition: fill 260ms ease;
-  }
   .stream .bank {
     fill: none;
     stroke: var(--foreground);
     stroke-width: 0.9;
-    transition: stroke 260ms ease;
   }
   .stream .flow {
     fill: none;
@@ -219,7 +215,7 @@
     pointer-events: none;
     stroke-linejoin: round;
     stroke-dasharray: 1;
-    animation: trace 1400ms ease-in-out both;
+    animation: trace 1400ms ease-in-out 340ms both;
   }
   .trace-case {
     stroke: var(--background);
