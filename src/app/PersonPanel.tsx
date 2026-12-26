@@ -51,7 +51,7 @@ export function PersonPanel({ store, index, id, onOpen, onClosed, onTrace, onAsk
 
   return (
     <article aria-label={fullName(person)}>
-      <header className='px-5 pt-5 pr-14 pb-4'>
+      <header className='px-5 pt-5 pb-4'>
         <h2 className='font-heading text-[2rem] leading-[1.08] text-balance'>{fullName(person)}</h2>
         {person.nativeName && person.nativeName !== fullName(person) ? <p className='mt-1 font-heading text-xl italic'>{person.nativeName}</p> : null}
         <p className='mt-2 text-[0.9375rem]'>

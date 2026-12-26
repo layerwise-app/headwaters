@@ -60,7 +60,7 @@ function bankPoints(river: River, band: Band, side: -1 | 0 | 1, inset = 0): Poin
   });
 }
 
-export function shapeOf(river: River, band: Band, index: Index, names = true): Shape {
+export function shapeOf(river: River, band: Band, index: Index, crossings: number[] = []): Shape {
   const unit = river.step * river.yearHeight;
   const left = bankPoints(river, band, -1);
   const right = bankPoints(river, band, 1);
@@ -107,22 +107,37 @@ export function shapeOf(river: River, band: Band, index: Index, names = true): S
   let label: Shape['label'] = null;
   let labelTo = -1;
   let labelFrom = -1;
-  if (person && names) {
+  if (person) {
     const width = Math.min(...band.w.slice(0, Math.min(8, band.w.length)));
     const size = Math.min(17, Math.max(10.5, width * 0.5 + 3));
-    const room = endY - topY - 8;
+    const middle = trim(bankPoints(river, band, 0));
     const full = fullName(person);
     const short = person.given.split(' ')[0] || full;
-    const text = textLength(full, size) < room ? full : textLength(short, size) < room ? short : '';
-    if (text) {
-      const dates = lifespan(index, band.id);
+    const dates = lifespan(index, band.id);
+    const small = size * 0.8;
+    const fit = (from: number) => {
+      const room = endY - from - 8;
+      const text = textLength(full, size) < room ? full : textLength(short, size) < room ? short : '';
       const length = textLength(text, size);
-      const withDates = dates && length + textLength(dates, size * 0.8) + size * 1.4 < room;
-      const total = length + (withDates ? textLength(dates, size * 0.8) + size * 1.4 : 0);
-      labelFrom = 0;
-      labelTo = Math.min(last, Math.ceil((total + 16) / unit) + 1);
-      const spine = trim(bankPoints(river, band, 0)).slice(0, labelTo + 3);
-      label = { d: curve(spine), text, dates: withDates ? dates : '', size, length: total };
+      const withDates = Boolean(text && dates) && length + textLength(dates, small) + size * 1.4 < room;
+      return { from, text, withDates, total: length + (withDates ? textLength(dates, small) + size * 1.4 : 0) };
+    };
+    // Where a stream leaves its parents sideways, the name waits for calm water.
+    let calm = 0;
+    for (let k = 0; k < Math.min(last, 8); k += 1) if (Math.abs(middle[k + 1]![0] - middle[k]![0]) > (middle[k + 1]![1] - middle[k]![1]) * 1.15) calm = k + 1;
+    const plain = fit(topY);
+    let best = calm ? fit(middle[calm]![1]) : plain;
+    // It also steps below a channel that crosses here.
+    for (const y of [...crossings].sort((a, b) => a - b)) if (y > best.from - 6 && y < best.from + best.total + 14) best = fit(y + 5);
+    if (best.text.length < plain.text.length) best = plain;
+    if (best.text) {
+      const next = middle.findIndex((point) => point[1] > best.from + 0.5);
+      const a = middle[Math.max(0, next - 1)]!;
+      const b = middle[next]!;
+      const head: Point = [a[0] + ((b[0] - a[0]) * (best.from - a[1])) / (b[1] - a[1] || 1), best.from];
+      labelFrom = next - 1;
+      labelTo = Math.min(last, next + Math.ceil((best.total + 16) / unit) + 1);
+      label = { d: curve([head, ...middle.slice(next, labelTo + 3)]), text: best.text, dates: best.withDates ? dates : '', size, length: best.total };
     }
   }
 
@@ -202,6 +217,29 @@ export function linkShapes(river: River): LinkShape[] {
     shapes.push({ ...link, d, region: to.regions[0]?.region ?? '', x: (x1 + x2) / 2, y: (y1 + y2) / 2 });
   }
   return shapes;
+}
+
+/** Heights where a channel to someone else crosses a stream, so names can step aside. */
+export function crossingsOf(river: River, links: LinkShape[]): Map<string, number[]> {
+  const found = new Map<string, number[]>();
+  for (const link of links) {
+    const p = (link.d.match(/-?[\d.]+/g) ?? []).map(Number);
+    if (p.length !== 8) continue;
+    const near = river.bands.filter((band) => band.id !== link.from && band.id !== link.to && yOf(river, band.from) < Math.max(p[1]!, p[7]!) && yOf(river, band.to) > Math.min(p[1]!, p[7]!));
+    for (let i = 0; i <= 60; i += 1) {
+      const t = i / 60;
+      const at = (n: number) => (1 - t) ** 3 * p[n]! + 3 * (1 - t) ** 2 * t * p[n + 2]! + 3 * (1 - t) * t * t * p[n + 4]! + t ** 3 * p[n + 6]!;
+      const [x, y] = [at(0), at(1)];
+      for (const band of near) {
+        const here = bandAt(river, band, river.minYear + y / river.yearHeight);
+        if (!here || x < here.left || x > here.right) continue;
+        const list = found.get(band.id);
+        if (list) list.push(y);
+        else found.set(band.id, [y]);
+      }
+    }
+  }
+  return found;
 }
 
 export type RegionKey = { region: string; fill: number; count: number };

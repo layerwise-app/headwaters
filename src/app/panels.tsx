@@ -17,7 +17,7 @@ import type { Store } from './store';
 
 export function PanelTitle({ children, note }: { children: React.ReactNode; note?: React.ReactNode }) {
   return (
-    <header className='px-5 pt-5 pr-14 pb-4'>
+    <header className='px-5 pt-5 pb-4'>
       <h2 className='font-heading text-[1.75rem] leading-tight'>{children}</h2>
       {note ? <p className='mt-2 text-[0.9375rem] leading-relaxed'>{note}</p> : null}
     </header>
@@ -52,7 +52,7 @@ export function YearPanel({ index, river, year, onYear, onOpen }: { index: Index
   const count = everyone.length - unsure;
   return (
     <>
-      <header className='px-5 pt-5 pr-14 pb-4'>
+      <header className='px-5 pt-5 pb-4'>
         <h2 className='font-heading text-[2.75rem] leading-none tabular-nums'>{year}</h2>
         <p className='mt-2 text-[0.9375rem]' role='status'>
           {count} {count === 1 ? 'person' : 'people'} alive{unsure ? `, and ${unsure} who may have been` : ''}. Drag the red line, or use the arrow keys on it.
@@ -121,6 +121,7 @@ export function HistoryPanel({ store }: { store: Store }) {
   useEffect(() => {
     void load();
     // Runs again whenever the family changes.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [store.family]);
   const undo = async (change: Change, rest = false) => {
     setBusy(change.id);
@@ -280,7 +281,9 @@ function JoinPreview({ store, index, a, b, onBack, onDone }: { store: Store; ind
         <table className='w-full border-collapse text-left text-sm'>
           <thead>
             <tr className='border-b border-border align-bottom'>
-              <td className='py-2' />
+              <th scope='col' className='py-2'>
+                <span className='sr-only'>Detail</span>
+              </th>
               {[a, b].map((id, n) => (
                 <th key={id} className='py-2 pr-2 font-medium'>
                   <label className='flex items-center gap-2'>

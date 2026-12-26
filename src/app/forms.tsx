@@ -37,6 +37,8 @@ export function useEarlyText<T extends HTMLInputElement | HTMLTextAreaElement>(v
   useEffect(() => {
     const early = ref.current?.value ?? '';
     if (early && early !== value) onValue(early);
+    // Only once, for text from before this ran.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return ref;
 }
@@ -95,7 +97,9 @@ export function PlaceField({ family, value, onValue, label = 'Place' }: { family
       <TextField label={label} value={value} onValue={onValue} list={list} placeholder='Halifax, Nova Scotia' autoComplete='off' />
       <datalist id={list}>
         {family.place.map((place) => (
-          <option key={place.id} value={place.name} />
+          <option key={place.id} value={place.name}>
+            {place.region}
+          </option>
         ))}
       </datalist>
     </>
@@ -116,7 +120,9 @@ export function SourceField({ family, value, onValue }: { family: Family; value:
       <TextField label='Where does this come from?' hint='A record, a letter, or the person who told you.' value={value} onValue={onValue} list={list} autoComplete='off' />
       <datalist id={list}>
         {family.source.map((source) => (
-          <option key={source.id} value={source.title} />
+          <option key={source.id} value={source.title}>
+            {source.kind}
+          </option>
         ))}
       </datalist>
     </>
@@ -286,10 +292,11 @@ function valueWords(family: Family, field: string, value: string): string {
 }
 
 /** What stands between a form and saving: errors, doubts, and clashes. */
+const intoView = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' });
 export function SaveNotes({ saver, family }: { saver: Saver; family: Family }) {
   if (saver.clashes.length) {
     return (
-      <div role='alert' className='grid gap-3 border border-border bg-[#f8e9c8] p-3 text-sm'>
+      <div ref={intoView} role='alert' className='grid gap-3 border border-border bg-[#f8e9c8] p-3 text-sm'>
         <p className='font-medium'>Someone changed this while you were writing.</p>
         {saver.clashes.map((clash, n) =>
           clash.field ? (
@@ -317,7 +324,7 @@ export function SaveNotes({ saver, family }: { saver: Saver; family: Family }) {
   }
   if (saver.unlikely.length) {
     return (
-      <div role='alert' className='grid gap-2 border border-border bg-[#f8e9c8] p-3 text-sm'>
+      <div ref={intoView} role='alert' className='grid gap-2 border border-border bg-[#f8e9c8] p-3 text-sm'>
         {saver.unlikely.map((text) => (
           <p key={text}>{text}</p>
         ))}
@@ -330,7 +337,7 @@ export function SaveNotes({ saver, family }: { saver: Saver; family: Family }) {
   }
   if (saver.error) {
     return (
-      <p role='alert' className='border-l-4 border-line pl-3 text-sm'>
+      <p ref={intoView} role='alert' className='border-l-4 border-line pl-3 text-sm'>
         {saver.error}
       </p>
     );

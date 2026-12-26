@@ -44,6 +44,8 @@ export function AddForm({ store, index, kind, anchorId, onDone, onCancel, title 
   };
 
   return (
+    // Escape puts the form away from any field in it.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <form
       className='grid gap-4'
       onSubmit={(event) => {
@@ -57,7 +59,7 @@ export function AddForm({ store, index, kind, anchorId, onDone, onCancel, title 
         }
       }}
     >
-      <h2 className='pr-8 font-heading text-xl leading-tight'>{title ?? TITLES[kind](firstName(anchor))}</h2>
+      <h2 className='font-heading text-xl leading-tight'>{title ?? TITLES[kind](firstName(anchor))}</h2>
       {existing ? (
         <PersonPicker index={index} label='Already on the river' exclude={new Set([anchorId])} autoFocus onPick={(id) => save(id)} />
       ) : (

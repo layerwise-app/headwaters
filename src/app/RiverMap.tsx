@@ -1,15 +1,16 @@
 // The river on screen. The page scrolls like a long map sheet; only the part
 // in view is drawn, so 1,000 people move as easily as 10.
 
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { memo, startTransition, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { config } from '~/config';
 import { ageAt, formatAge } from '~/domain/dates';
-import { blendRivers, linkShapes, regionKeys, shapeOf, traceLine, type LinkShape, type Shape } from '~/domain/draw';
+import { crossingsOf, linkShapes, regionKeys, shapeOf, traceLine, type LinkShape, type Shape } from '~/domain/draw';
 import { ancestorsOf, birthText, descendantsOf, fullName, lifespan, partnerIn, yearFrom, type Index } from '~/domain/family';
 import { bandAt, bend, yOf, type Band, type River } from '~/domain/layout';
 import { LIVING_NAME } from '~/domain/privacy';
 import type { Relation } from '~/domain/kin';
 import { reducedMotion } from './motion';
+import { useMovingRiver, type Painting } from './moving';
 
 export type DrySpot = { childId: string; parentId: string };
 export type MapHandle = {
@@ -50,41 +51,16 @@ export function fillFor(keys: { region: string; fill: number }[], region: string
   return key ? config.colors.regions[key.fill]! : region ? 'url(#hatch)' : config.colors.paper;
 }
 
-/** Moves the water from its old course to its new one. */
-function useMovingRiver(target: River): River {
-  const [shown, setShown] = useState(target);
-  const from = useRef(target);
-  const frame = useRef(0);
-  useLayoutEffect(() => {
-    if (from.current === target) return;
-    const before = from.current;
-    cancelAnimationFrame(frame.current);
-    if (reducedMotion() || before.step !== target.step || !before.bands.length) {
-      from.current = target;
-      setShown(target);
-      return;
-    }
-    const start = performance.now();
-    const length = 1300;
-    const tick = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / length));
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-      const next = t >= 1 ? target : blendRivers(before, target, eased);
-      from.current = next;
-      setShown(next);
-      if (t < 1) frame.current = requestAnimationFrame(tick);
-    };
-    tick(start);
-    return () => cancelAnimationFrame(frame.current);
-  }, [target]);
-  return shown;
-}
-
 type View = { left: number; top: number; width: number; height: number };
 
 export function RiverMap({ ref, index, river: target, chosen, relation, picking, year, onYear, onChoose, onDry, title, footer, onAdd, popover, popoverAt, inset = 0 }: Props) {
-  const river = useMovingRiver(target);
   const scroller = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const place = useRef<Painting['place']['current']>({ zoom: 1, padTop: 0, padLeft: () => 0 });
+  const fill = useRef<Painting['fill']['current']>(() => ({ water: config.colors.paper, ink: config.colors.ink }));
+  const drawn = useRef(0);
+  const [painting] = useState<Painting>(() => ({ canvas, scroller, place, fill, drawn }));
+  const { river, painted } = useMovingRiver(target, painting);
   const titleRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -93,10 +69,14 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   const [current, setCurrent] = useState('');
 
   const keys = useMemo(() => regionKeys(target), [target]);
-  const span = river.right - river.left;
-  const worldWidth = span * zoom;
+  const worldWidth = (river.right - river.left) * zoom;
   const sheet = Math.max(view.width, worldWidth + AXIS + SIDE);
-  const padLeft = Math.max(AXIS, (sheet - worldWidth) / 2 + (sheet > worldWidth + AXIS + SIDE ? AXIS / 4 : 0));
+  const padFor = (some: River) => {
+    const width = (some.right - some.left) * zoom;
+    const full = Math.max(view.width, width + AXIS + SIDE);
+    return Math.max(AXIS, (full - width) / 2 + (full > width + AXIS + SIDE ? AXIS / 4 : 0));
+  };
+  const padLeft = padFor(river);
   // A panel covers the edge of the map. Room to scroll keeps everything in reach.
   const total = sheet + inset;
   const small = view.width < 640;
@@ -160,7 +140,8 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
       pending.current = 0;
       const box = scroller.current;
       if (!box) return;
-      setView((old) => (Math.abs(old.left - box.scrollLeft) > 220 || Math.abs(old.top - box.scrollTop) > 220 || !box.scrollTop ? { ...old, left: box.scrollLeft, top: box.scrollTop } : old));
+      // In a transition, so building new streams never holds up the scrolling.
+      startTransition(() => setView((old) => (Math.abs(old.left - box.scrollLeft) > 200 || Math.abs(old.top - box.scrollTop) > 200 || (!box.scrollTop && old.top) ? { ...old, left: box.scrollLeft, top: box.scrollTop } : old)));
     });
   }, []);
 
@@ -285,14 +266,17 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     return set;
   }, [relation, chosen, index, target]);
 
+  const links = useMemo(() => linkShapes(river), [river]);
+  const crossings = useMemo(() => crossingsOf(target, linkShapes(target)), [target]);
   // Shapes are worked out once per layout, and only when they come into view.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   const shapes = useMemo(() => new Map<string, Shape>(), [river, index]);
   const shape = (band: Band) => {
     let made = shapes.get(band.id);
-    if (!made) shapes.set(band.id, (made = shapeOf(river, band, index)));
+    if (!made) shapes.set(band.id, (made = shapeOf(river, band, index, crossings.get(band.id))));
     return made;
   };
-  const margin = 420;
+  const margin = 560;
   const world = {
     left: (view.left - margin - padLeft) / zoom + river.left,
     right: (view.left + view.width + margin - padLeft) / zoom + river.left,
@@ -308,7 +292,13 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     const mid = band.x[band.x.length >> 1]!;
     return Math.max(mid, band.x[0]!) + 160 > world.left && Math.min(mid, band.x[0]!) - 160 < world.right;
   });
-  const links = useMemo(() => linkShapes(river), [river]);
+  place.current = { zoom, padTop, padLeft: padFor };
+  drawn.current = visible.length;
+  fill.current = (id, region) => {
+    const pale = Boolean(lit && !lit.has(id));
+    const color = pale ? config.colors.pale : fillFor(keys, region);
+    return { water: color.startsWith('url') ? '#f1f1f1' : color, ink: pale ? '#c3c9c7' : config.colors.ink };
+  };
   const trace = useMemo(() => (relation && relation.path.length > 1 ? traceLine(target, relation.path, relation.steps) : ''), [relation, target]);
 
   const move = (event: React.KeyboardEvent, id: string) => {
@@ -343,7 +333,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   };
 
   // Stable handlers, so streams that didn't change aren't drawn again.
-  const act = useRef({ move, open: (_: string) => {} });
+  const act = useRef({ move, open: (id: string) => onChoose(id) });
   act.current = {
     move,
     open: (id) => {
@@ -356,15 +346,16 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   const press = useCallback((id: string) => act.current.open(id), []);
   const key = useCallback((event: React.KeyboardEvent, id: string) => act.current.move(event, id), []);
 
+  const every = [10, 20, 50, 100].find((years) => years * river.yearHeight * zoom >= 34) ?? 100;
   const decades: number[] = [];
-  for (let value = Math.ceil(river.minYear / 10) * 10; value <= river.maxYear; value += 10) decades.push(value);
+  for (let value = Math.ceil(river.minYear / every) * every; value <= river.maxYear; value += every) decades.push(value);
   const chosenBand = chosen && !relation ? river.byId.get(chosen) : undefined;
   const popoverBand = river.byId.get(popoverAt || chosen);
 
   return (
     <div ref={scroller} onScroll={onScroll} className='river-scroll relative h-full w-full bg-background print:hidden' data-river-scroll='' tabIndex={-1}>
       <div className={`left-0 z-[8] h-0 w-0 ${small ? 'sticky' : 'absolute top-0'}`}>
-        <div ref={titleRef} className='absolute top-6 w-[min(25rem,calc(100vw-3rem))]' style={{ left: small ? 20 : AXIS + 6 }}>
+        <div ref={titleRef} className='absolute top-6 bg-background w-[min(25rem,calc(100vw-3rem))]' style={{ left: small ? 20 : AXIS + 6 }}>
           {title}
         </div>
       </div>
@@ -379,7 +370,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
           {decades.map((value) => (
             <path key={value} d={`M${AXIS - 8} ${Math.round(Y(value)) + 0.5}H${total}`} stroke='#c5ccc9' strokeWidth='1' />
           ))}
-          <g transform={`translate(${padLeft - river.left * zoom} ${padTop}) scale(${zoom})`} data-picking={picking || undefined}>
+          <g transform={`translate(${padLeft - river.left * zoom} ${padTop}) scale(${zoom})`} data-picking={picking || undefined} visibility={painted ? 'hidden' : undefined}>
             {visible.map((band) => (
               <Stream
                 key={band.id}
@@ -395,7 +386,6 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
             {links.map((link) => (
               <LinkLine key={link.id} link={link} fill={fillFor(keys, link.region)} pale={Boolean(lit && !(lit.has(link.from) && lit.has(link.to)))} />
             ))}
-            
             {visible.map((band) => {
               const { label, dry } = shape(band);
               if (dry && band.dryFor && index.people.get(band.dryFor.childId)?.given === LIVING_NAME) return null;
@@ -412,6 +402,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
           </g>
           {year !== null ? <YearMarks index={index} river={river} bands={visible} year={year} X={X} y={Y(year)} width={total} /> : null}
         </svg>
+        <canvas ref={canvas} aria-hidden='true' className='pointer-events-none sticky top-0 left-0 z-[4] block' style={{ width: view.width, height: view.height, marginBottom: -view.height, visibility: painted ? 'visible' : 'hidden' }} />
         <div className='pointer-events-none sticky left-0 z-[5] h-0 w-0' aria-hidden='true'>
           {decades.map((value) => (
             <span key={value} className='map-halo absolute left-3 -translate-y-1/2 bg-background px-1 font-heading text-[0.9375rem] leading-5' style={{ top: Y(value) }}>
@@ -557,7 +548,9 @@ function YearMarks({ index, river, bands, year, X, y, width }: { index: Index; r
       {marks.map(({ id, x, text }) => {
         const half = text.length * 4 + 2;
         let row = ends.findIndex((end) => x - half > end);
-        if (row < 0) row = ends.length < 4 ? ends.length : 0;
+        // Too many to read: the panel beside the map lists everyone.
+        if (row < 0 && ends.length >= 3) return null;
+        if (row < 0) row = ends.length;
         ends[row] = x + half;
         return (
           <text key={id} x={x} y={y - 8 - row * 15} textAnchor='middle' className='map-halo tabular-nums' fontSize='13' fontWeight='700' fontFamily={config.fonts.interface}>

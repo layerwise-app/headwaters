@@ -4,7 +4,12 @@
   "categories": { "correctness": "error" },
   "rules": {
     "jsx-a11y/no-autofocus": "off",
-    "jsx-a11y/prefer-tag-over-role": "off"
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/label-has-associated-control": ["error", { "controlComponents": ["Checkbox", "Input", "Textarea"], "depth": 4 }],
+    // These 3 are advice for the React Compiler, which this project doesn't use.
+    "react/refs": "off",
+    "react/immutability": "off",
+    "react/set-state-in-effect": "off"
   },
   "ignorePatterns": ["src/routeTree.gen.ts", "src/components/ui/**"]
 }

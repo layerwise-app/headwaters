@@ -139,8 +139,15 @@ export function joinOps(family: Family, keepId: string, dropId: string): Op[] {
   const note = [keep.note, drop.note === keep.note ? '' : drop.note, leftovers.join(' ')].filter(Boolean).join('\n\n');
   if (note !== keep.note) fill.note = note;
   for (const event of index.eventsOf.get(dropId) ?? []) {
-    const twin = (index.eventsOf.get(keepId) ?? []).some((other) => other.kind === event.kind && other.date === event.date && other.placeId === event.placeId && other.note === event.note);
-    ops.push(twin ? removeOp('event', event) : editOp('event', event, { personId: keepId })!);
+    // The same day said twice is 1 event. Details only 1 of them has are filled in.
+    const twin = (index.eventsOf.get(keepId) ?? []).find((other) => other.kind === event.kind && other.date === event.date && (['placeId', 'note', 'sourceId'] as const).every((field) => !other[field] || !event[field] || other[field] === event[field]));
+    if (!twin) {
+      ops.push(editOp('event', event, { personId: keepId })!);
+      continue;
+    }
+    const filled = editOp('event', twin, { placeId: twin.placeId || event.placeId, note: twin.note || event.note, sourceId: twin.sourceId || event.sourceId });
+    if (filled) ops.push(filled);
+    ops.push(removeOp('event', event));
   }
   for (const link of family.parent) {
     if (link.childId !== dropId && link.parentId !== dropId) continue;

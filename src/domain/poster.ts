@@ -2,7 +2,7 @@
 // text, so a printer draws it at its own resolution.
 
 import { config } from '~/config';
-import { linkShapes, regionKeys, shapeOf } from './draw';
+import { crossingsOf, linkShapes, regionKeys, shapeOf } from './draw';
 import type { Index } from './family';
 import { yOf, type River } from './layout';
 
@@ -47,7 +47,9 @@ export function posterSvg(index: Index, river: River, options: PosterOptions): P
     out.push(`<text x="${x + 28}" y="${at - 4}" font-family="${escape(fonts.map)}" font-size="13">${year}</text>`);
   }
 
-  const shapes = river.bands.map((band) => shapeOf(river, band, index));
+  const links = linkShapes(river);
+  const crossings = crossingsOf(river, links);
+  const shapes = river.bands.map((band) => shapeOf(river, band, index, crossings.get(band.id)));
   let id = 0;
   for (const shape of shapes) {
     if (shape.dry) {
@@ -59,7 +61,7 @@ export function posterSvg(index: Index, river: River, options: PosterOptions): P
     out.push(`<path d="${shape.banks}${shape.changes}${shape.end}" fill="none" stroke="${colors.ink}" stroke-width=".9"/>`);
     out.push(`<path d="${shape.cap}${shape.lock}" fill="none" stroke="${colors.ink}" stroke-width=".9"${shape.capUnsure ? ' stroke-dasharray="3 2.5"' : ''}/>`);
   }
-  for (const link of linkShapes(river)) {
+  for (const link of links) {
     const stream = link.reason === 'far-parents';
     out.push(`<path d="${link.d}" fill="none" stroke="${colors.paper}" stroke-width="8"/>`);
     out.push(

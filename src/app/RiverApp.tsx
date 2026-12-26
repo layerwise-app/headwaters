@@ -2,7 +2,6 @@
 // family in this browser, a family on the server, and a reader's link.
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Button } from '~/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
@@ -77,6 +76,8 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
   const { family } = store;
   const wide = useWide();
   const index = useMemo(() => indexFamily(family), [family]);
+  // Stories and photos don't move the water, so they aren't listed here.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   const river = useMemo(() => layoutRiver(family), [family.person, family.union, family.parent, family.event, family.place]);
   const keys = useMemo(() => regionKeys(river), [river]);
   const map = useRef<MapHandle>(null);
@@ -156,12 +157,13 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
     setAdding(null);
     go(search.year === undefined ? { year: startYear, person: undefined, to: undefined, panel: undefined, view: undefined } : { year: undefined });
   };
+  const yearOn = search.year !== undefined;
   useEffect(() => {
     // The line starts in view, wherever the reader has scrolled to.
-    if (search.year === undefined) return;
+    if (!yearOn) return;
     const timer = setTimeout(() => document.querySelector('[role=slider]')?.scrollIntoView({ block: 'center', inline: 'nearest' }), 80);
     return () => clearTimeout(timer);
-  }, [search.year === undefined]);
+  }, [yearOn]);
 
   const colors = (region: string) => {
     const fill = fillFor(keys, region);
@@ -195,6 +197,8 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
     );
   } else if (year !== null) side = <YearPanel index={index} river={river} year={year} onYear={(next) => go({ year: next }, true)} onOpen={open} />;
 
+  const names: Partial<Record<Panel, string>> = { find: 'Find', trace: 'Trace the way', history: 'History', relatives: 'Relatives', ask: 'Ask', places: 'Places and colors', name: 'Name', same: 'Same person twice?', files: 'Import and export' };
+  const sideName = panel ? names[panel] : personReady ? fullName(index.people.get(chosen)) : 'Year line';
   const someone = index.people.size > 0;
   const tool = (label: string, on: boolean, press: () => void, more?: string) => (
     <Button key={label} variant='ghost' className={`px-3 max-md:h-12 max-md:flex-1 max-md:px-1 ${more ?? ''}`} aria-pressed={on} disabled={!someone && label !== 'More'} onClick={press}>
@@ -310,11 +314,14 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
           )}
         </main>
         {side ? (
-          <aside aria-label='Details' className={`h-[58%] shrink-0 border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
-            <button type='button' aria-label='Close' className='absolute top-3 right-3 z-10 grid size-10 place-items-center border border-transparent bg-background text-2xl leading-none hover:border-border' onClick={closePanel}>
-              ×
-            </button>
-            <div className='h-full overflow-y-auto overscroll-contain' key={`${panel}${chosen}${to}`}>
+          <aside aria-label='Details' className={`flex h-[58%] shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
+            <div className='flex h-11 shrink-0 items-center justify-between gap-3 border-b border-rule pl-5'>
+              <span className='truncate text-[0.8125rem] text-muted-foreground'>{sideName}</span>
+              <Button variant='ghost' className='h-full px-4 text-[0.8125rem] focus-visible:-outline-offset-3' onClick={closePanel}>
+                Close
+              </Button>
+            </div>
+            <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain' key={`${panel}${chosen}${to}`}>
               <Suspense fallback={<div className='pt-6'><Waiting>Opening…</Waiting></div>}>{side}</Suspense>
             </div>
           </aside>
@@ -400,7 +407,7 @@ function TracePanel({ index, from, to, me, onFrom, onTo, onAgain, onOpen }: { in
   const relation = relate(index, from, to);
   return (
     <div role='status'>
-      <div className='px-5 pt-5 pr-14 pb-5'>
+      <div className='px-5 pt-5 pb-5'>
         <h2 className='font-heading text-[2rem] leading-[1.12] text-balance'>{relationSentence(index, from, to, me || undefined)}</h2>
         {relation?.shared.length ? <p className='mt-3 text-[0.9375rem]'>Their streams meet in {relation.shared.map((id) => fullName(index.people.get(id))).join(' and ')}.</p> : null}
         {relation ? null : <p className='mt-3 text-[0.9375rem]'>Someone between {firstName(index.people.get(from))} and {firstName(index.people.get(to))} is still missing from the river.</p>}

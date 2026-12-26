@@ -443,7 +443,8 @@ export function layoutRiver(family: Family, options: LayoutOptions = {}): River 
           year: hearth.year,
           make: (ceiling) => {
             if (mateHere && !placed.has(mate)) {
-              start(mate, ceiling + 1.6);
+              // Room to open the banks gently, but well before the 2 streams meet.
+              start(mate, ceiling + Math.max(1.6, Math.min(6, (hearth.year - ceiling) / 3)));
               joins.push({ a: side === 'L' ? mate : id, b: side === 'L' ? id : mate, year: hearth.year, until: hearth.end });
               const mateRoom: Room = side === 'L' ? { L: ceiling, R: null } : { L: null, R: ceiling };
               const branches: Record<Side, Branch[]> = { L: [], R: [] };
