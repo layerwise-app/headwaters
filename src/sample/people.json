@@ -59,7 +59,7 @@
   {"id": "curtis-bell", "given": "Curtis", "surname": "Bell", "sex": "male", "born": "1957 @ Oakland, California", "parents": ["vernon-bell", "pearl-simmons"], "shown": true},
   {"id": "andre-bell", "given": "Andre", "surname": "Bell", "sex": "male", "born": "1990 @ Oakland, California", "parents": ["curtis-bell"], "shown": true},
   {"id": "neil-corkum", "given": "Neil", "surname": "Corkum", "sex": "male", "born": "1872 @ Halifax, Nova Scotia", "died": "1944 @ Halifax, Nova Scotia", "events": ["occupation: 1900 @ Halifax, Nova Scotia -- Ship's carpenter"]},
-  {"id": "maisie-rudge", "given": "Maisie", "surname": "Corkum", "sex": "female", "birthSurname": "Rudge", "born": "1877 @ Halifax, Nova Scotia", "died": "December 6, 1917 @ Halifax, Nova Scotia # relief-list"},
+  {"id": "maisie-rudge", "given": "Maisie", "surname": "Corkum", "sex": "female", "birthSurname": "Rudge", "born": "1868 @ Halifax, Nova Scotia", "died": "December 6, 1917 @ Halifax, Nova Scotia # relief-list"},
   {"id": "edward-corkum", "given": "Edward", "surname": "Corkum", "sex": "male", "born": "1900 @ Halifax, Nova Scotia", "died": "1965 @ Halifax, Nova Scotia", "parents": ["neil-corkum", "maisie-rudge"]},
   {"id": "jean-publicover", "given": "Jean", "surname": "Corkum", "sex": "female", "birthSurname": "Publicover", "born": "1905 @ Halifax, Nova Scotia", "died": "1991 @ Halifax, Nova Scotia"},
   {"id": "ronald-corkum", "given": "Ronald", "surname": "Corkum", "sex": "male", "born": "1932 @ Halifax, Nova Scotia", "died": "2008 @ Halifax, Nova Scotia", "parents": ["edward-corkum", "jean-publicover"]},

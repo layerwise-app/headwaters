@@ -398,7 +398,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
             {visible.map((band) => {
               const { label, dry } = shape(band);
               if (dry && band.dryFor && index.people.get(band.dryFor.childId)?.given === LIVING_NAME) return null;
-              if (dry && band.dryFor && zoom >= 0.7) return <DryLabel key={band.id} shape={shape(band)} text={dryName(index, band.dryFor)} />;
+              if (dry && band.dryFor && zoom >= 0.7) return <DryLabel key={band.id} shape={shape(band)} text={dryName(index, band.dryFor)} right={dryOnRight(target, band)} />;
               if (!label || label.size * zoom < 7.4) return null;
               return <StreamName key={band.id} id={band.id} label={label} state={lit && !lit.has(band.id) ? 'pale' : 'plain'} />;
             })}
@@ -494,9 +494,15 @@ const StreamName = memo(function StreamName({ id, label, state }: { id: string; 
   );
 });
 
-function DryLabel({ shape, text }: { shape: Shape; text: string }) {
+/** The known parent is on 1 side of a dry bed, so its question goes on the other. */
+function dryOnRight(river: River, band: Band): boolean {
+  const known = river.byId.get(band.dryFor!.parentId);
+  return Boolean(known) && river.order.indexOf(band.id) > river.order.indexOf(known!.id);
+}
+
+function DryLabel({ shape, text, right }: { shape: Shape; text: string; right: boolean }) {
   return (
-    <text className='stream-name map-halo' fontSize='11.5' x={shape.left - 6} y={shape.top + 26} textAnchor='end' style={{ strokeWidth: 3 }}>
+    <text className='stream-name map-halo' fontSize='11.5' x={right ? shape.right + 8 : shape.left - 6} y={shape.top + 26} textAnchor={right ? 'start' : 'end'} style={{ strokeWidth: 3 }}>
       {text}
     </text>
   );

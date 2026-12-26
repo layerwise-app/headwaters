@@ -118,12 +118,13 @@ export function RelativesPanel({ store, index, userId, onLeft }: { store: Store;
       {data ? (
         <>
           <Section title={`${data.members.length} ${data.members.length === 1 ? 'member' : 'members'}`}>
-            <ul className='grid gap-3 text-[0.9375rem]'>
+            <ul className='grid grid-cols-1 gap-3 text-[0.9375rem]'>
               {data.members.map((member) => (
                 <li key={member.userId} className='flex items-center justify-between gap-3'>
-                  <span className='min-w-0'>
+                  <span className='min-w-0 flex-1'>
                     <span className='block truncate'>{member.userId === userId ? `${member.name} (you)` : member.name}</span>
-                    <span className='field-note block truncate'>{[member.email, index.people.has(member.personId) && `is ${fullName(index.people.get(member.personId))}`].filter(Boolean).join(', ')}</span>
+                    <span className='field-note block truncate'>{member.email}</span>
+                    {index.people.has(member.personId) ? <span className='field-note block truncate'>On the river as {fullName(index.people.get(member.personId))}</span> : null}
                   </span>
                   {keeper ? (
                     <select
