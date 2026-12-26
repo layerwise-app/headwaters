@@ -29,6 +29,12 @@ export const fetchVersion = createServerFn({ method: 'GET' })
 export const fetchReaderView = createServerFn({ method: 'GET' })
   .validator(take<{ token: string }>())
   .handler(({ data }) => reply((context) => families.getReaderView(context, data.token)));
+export const fetchReaderVersion = createServerFn({ method: 'GET' })
+  .validator(take<{ token: string }>())
+  .handler(({ data }) => reply((context) => families.getReaderVersion(context, data.token)));
+export const fetchAdder = createServerFn({ method: 'GET' })
+  .validator(take<InFamily & { personId: string }>())
+  .handler(({ data }) => reply((context, actor) => families.getAdder(context, actor, data.familyId, data.personId)));
 export const fetchChanges = createServerFn({ method: 'GET' })
   .validator(take<InFamily & { before?: number }>())
   .handler(({ data }) => reply((context, actor) => families.listChanges(context, actor, data.familyId, data.before)));

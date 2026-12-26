@@ -1,11 +1,12 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { Button } from '~/components/ui/button';
 import { config } from '~/config';
 import { QuietPage, SiteFooter } from '~/app/Frame';
 import { useReady } from '~/app/motion';
 import { RiverApp, riverSearch } from '~/app/RiverApp';
 import { useReaderStore } from '~/app/store';
-import { fetchReaderView } from '~/server/functions';
+import { fetchReaderVersion, fetchReaderView } from '~/server/functions';
 import type { Family } from '~/domain/types';
 import { seo } from '~/utils/seo';
 
@@ -36,14 +37,29 @@ function ReaderPage() {
     );
   }
   if (!mounted) return <p className='p-8'>Drawing the river…</p>;
-  return <Reader family={reply.data.family} />;
+  return <Reader family={reply.data.family} version={reply.data.version} />;
 }
 
-function Reader({ family }: { family: Family }) {
+function Reader({ family, version }: { family: Family; version: number }) {
   const { token } = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const router = useRouter();
   const store = useReaderStore(family, token);
+  // Closes this page soon after the link is turned off, and brings in news.
+  useEffect(() => {
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const reply = await fetchReaderVersion({ data: { token } }).catch(() => null);
+      if (reply && (reply.ok ? reply.data.version !== version : reply.code === 'not-found')) await router.invalidate();
+    };
+    const timer = setInterval(check, 6000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [router, token, version]);
   return (
     <RiverApp
       store={store}

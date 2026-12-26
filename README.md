@@ -134,11 +134,11 @@ The people in these photos have no connection to the fictional Varga-Bell family
 | `gloria-1973` | [A Black woman, Chicago, July 1973, NARA 556151](https://commons.wikimedia.org/wiki/File:A_black_woman,_Chicago._-_NARA_-_556151.jpg) | John H. White, Documerica | Public domain |
 | `yvonne-1973` | [Young woman, Chicago, August 1973, NARA 556134](https://commons.wikimedia.org/wiki/File:YOUNG_WOMAN_SOLICITING_FUNDS_FOR_A_CHICAGO_ORGANIZATION_IN_A_SHOPPING_CENTER_PARKING_LOT._SHE_IS_ONE_OF_THE_NEARLY..._-_NARA_-_556134.jpg) | John H. White, Documerica | Public domain |
 | `selfie-2016` | [Selfie With Grandma](https://www.shopify.com/stock-photos/photos/selfie-with-grandma) | Shopify Photos | Burst |
-| `rudy-2016` | [Friendly Smiling Man](https://www.shopify.com/stock-photos/photos/friendly-smiling-man) | Matthew Henry | Burst |
-| `clara-2025` | [Person In A White Shirt](https://www.shopify.com/stock-photos/photos/person-in-a-white-shirt-stands-by-the-water) | Farah | Burst |
-| `hannah-2024` | [Modern Businesswoman Portrait](https://www.shopify.com/stock-photos/photos/modern-businesswoman-portrait) | Matthew Henry | Burst |
+| `table-2016` | [Helping Senior On Computer](https://www.shopify.com/stock-photos/photos/helping-senior-on-computer) | Shopify Photos | Burst |
+| `clara-park-2025` | [Mom And Son Having Fun](https://www.shopify.com/stock-photos/photos/mom-and-son-having-fun) | Shopify Photos | Burst |
+| `sofa-2023` | [Young & Old Using Technology](https://www.shopify.com/stock-photos/photos/young-old-using-technology) | Shopify Photos | Burst |
 | `theo-2023` | [Cute Kid On Steps](https://www.shopify.com/stock-photos/photos/cute-kid-on-steps) | Shopify Partners | CC0 |
-| `wren-2023` | [Girl In Power Pose](https://www.shopify.com/stock-photos/photos/girl-in-power-pose) | Shopify Partners | Burst |
+| `wren-near-2023` | [Girl In Power Pose](https://www.shopify.com/stock-photos/photos/girl-in-power-pose) | Shopify Partners | Burst |
 | `andre-2023` | [Store Owner In His Store](https://www.shopify.com/stock-photos/photos/portrait-of-store-owner-in-his-store) | Matthew Henry | Burst |
 
 "No known restrictions" is the wording the archive uses on Wikimedia Commons. The [Burst license](https://www.shopify.com/stock-photos/licenses/shopify-some-rights-reserved) allows copying, changing, and sharing, also commercially, but not selling the photos themselves.

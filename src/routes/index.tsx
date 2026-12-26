@@ -35,10 +35,14 @@ function HomePage() {
   const first = Math.floor(Math.min(...sample.person.map((person) => yearFrom(birthText(index, person.id)) ?? Infinity)));
   const intro = (
     <>
-      <p>
+      <p className='text-[1.0625rem] leading-normal font-medium'>
+        This is a family tree, drawn as a river. It's a sample with an invented family. <span className='pointer-coarse:hidden'>Click</span>
+        <span className='hidden pointer-coarse:inline'>Tap</span> any stream to open a person.
+      </p>
+      <p className='mt-2'>
         {sample.person.length} people since {first}, from the Tisza, West Virginia, and Halifax to Cleveland and Oakland.
       </p>
-      <p className='mt-2'>Every person is a stream, and time runs down. Where 2 streams join, children begin. A dashed bed is a parent nobody knows.</p>
+      <p className='mt-2'>Time runs down. Where 2 streams join, children begin. A dashed bed is a parent nobody knows.</p>
       <Button asChild className='mt-4 sm:hidden'>
         <Link to='/river'>Start your river</Link>
       </Button>

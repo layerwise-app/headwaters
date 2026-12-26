@@ -11,6 +11,7 @@ import { regionKeys } from '~/domain/draw';
 import { firstName, fullName, indexFamily, type Index } from '~/domain/family';
 import { relate, relationSentence } from '~/domain/kin';
 import { layoutRiver, type River } from '~/domain/layout';
+import { portraitOf } from '~/domain/portrait';
 import { LIVING_NAME } from '~/domain/privacy';
 import { AddForm } from './AddForm';
 import { Wordmark } from './Frame';
@@ -191,6 +192,7 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
         store={store}
         index={index}
         id={chosen}
+        phone={!wide}
         onOpen={open}
         onClosed={() => go({ person: undefined })}
         onTrace={() => go({ panel: 'trace', to: undefined })}
@@ -302,11 +304,18 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
                     <MapKey keys={keys} river={river} colors={colors} className='mt-4 md:hidden' />
                   </>
                 }
+                shortTitle={
+                  <>
+                    <h1 className='font-heading text-[1.625rem] leading-tight'>{family.name.replaceAll('-', '-\u2060')}</h1>
+                    <MapKey keys={keys} river={river} colors={colors} className='mt-1.5 md:hidden' />
+                  </>
+                }
                 footer={footer}
                 onAdd={store.canEdit && index.people.get(chosen)?.given !== LIVING_NAME && wide ? (kind) => setAdding({ kind, anchorId: chosen }) : undefined}
                 popover={addForm && wide ? <div className='border border-border bg-background p-5'>{addForm}</div> : undefined}
                 popoverAt={adding?.at ?? adding?.anchorId}
                 inset={side && wide ? 408 : 0}
+                below={Boolean(side) && !wide}
               />
               {side ? null : (
                 <div className='absolute right-3 bottom-3 z-10 flex border border-border bg-background md:hidden'>
@@ -317,7 +326,7 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
           )}
         </main>
         {side ? (
-          <aside aria-label={sideName ? `Details: ${sideName}` : 'Details'} data-side='' tabIndex={-1} className={`flex outline-none h-[58%] shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' || !river.bands.length ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
+          <aside aria-label={sideName ? `Details: ${sideName}` : 'Details'} data-side='' tabIndex={-1} className={`flex outline-none ${personReady && !panel && portraitOf(index, chosen) ? 'h-[66%]' : 'h-[58%]'} shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' || !river.bands.length ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
             <div className='flex h-11 shrink-0 items-center justify-between gap-3 border-b border-rule pl-5'>
               <span className='truncate text-[0.8125rem] text-muted-foreground'>{sideName}</span>
               <Button variant='ghost' className='h-full px-4 text-[0.8125rem] focus-visible:-outline-offset-3' onClick={closePanel}>

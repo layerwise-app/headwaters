@@ -102,7 +102,12 @@ export async function getInvitation(context: Context, actor: Actor | null, token
   const row = await findInvitation(context, token);
   const closed = (state: InvitationState, familyId = '') => ({ state, family: '', from: '', role: 'reader' as const, familyId });
   if (!row || row.cancelledAt) return closed('missing');
-  if (row.usedAt) return actor && row.usedBy === actor.id ? closed('joined', row.familyId) : closed('used');
+  if (row.usedAt) {
+    if (!actor || row.usedBy !== actor.id) return closed('used');
+    // Someone who was removed since is not in any more.
+    const [still] = await context.db.select({ role: schema.member.role }).from(schema.member).where(and(eq(schema.member.familyId, row.familyId), eq(schema.member.userId, actor.id)));
+    return still ? closed('joined', row.familyId) : closed('used');
+  }
   if (row.expiresAt <= context.now) return closed('expired');
   return { state: 'open' as const, family: row.family, from: row.from, role: row.role, familyId: '' };
 }

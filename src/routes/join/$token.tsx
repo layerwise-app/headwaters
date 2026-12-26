@@ -4,6 +4,7 @@ import { Button } from '~/components/ui/button';
 import { config } from '~/config';
 import { Problem } from '~/app/account';
 import { QuietPage } from '~/app/Frame';
+import { useReady } from '~/app/motion';
 import { getAuthSession } from '~/lib/auth.functions';
 import { fetchInvitation, sendAccept } from '~/server/functions';
 import { seo } from '~/utils/seo';
@@ -29,6 +30,7 @@ function JoinPage() {
   const { invitation, name } = Route.useLoaderData();
   const { token } = Route.useParams();
   const navigate = Route.useNavigate();
+  const ready = useReady();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const next = `/join/${token}`;
@@ -67,7 +69,7 @@ function JoinPage() {
           <Problem>{problem}</Problem>
           <Button
             size='lg'
-            disabled={busy}
+            disabled={busy || !ready}
             onClick={async () => {
               setBusy(true);
               const reply = await sendAccept({ data: { token } }).catch(() => null);

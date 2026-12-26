@@ -108,6 +108,7 @@ describe('roles are checked in every function', () => {
       return families.undoChange(context, who, FAMILY, { id: newId(), changeId: made.change.id });
     }],
     ['listChanges', 'relative', (who) => families.listChanges(context, who, FAMILY)],
+    ['getAdder', 'relative', (who) => families.getAdder(context, who, FAMILY, 'peg-varga')],
     ['listMembers', 'relative', (who) => people.listMembers(context, who, FAMILY)],
     ['createAsk', 'relative', (who) => people.createAsk(context, who, FAMILY, { name: 'Judit', questions: [{ text: 'A?' }, { text: 'B?' }, { text: 'C?' }] })],
     ['listAsks', 'relative', (who) => people.listAsks(context, who, FAMILY)],
@@ -128,7 +129,7 @@ describe('roles are checked in every function', () => {
     ['deleteFamily', 'keeper', (who) => families.deleteFamily(context, who, FAMILY)]
   ];
   test('the list above covers every function that takes a family', () => {
-    const open = ['listFamilies', 'createFamily', 'loadFamily', 'requireRole', 'splitBySize', 'getReaderView', 'readerFamily', 'getInvitation', 'acceptInvitation', 'getAskPage', 'findAsk', 'sendAnswers'];
+    const open = ['listFamilies', 'createFamily', 'loadFamily', 'requireRole', 'splitBySize', 'getReaderView', 'getReaderVersion', 'readerFamily', 'getInvitation', 'acceptInvitation', 'getAskPage', 'findAsk', 'sendAnswers'];
     expect([...Object.keys(families), ...Object.keys(people)].filter((name) => !open.includes(name)).sort()).toEqual(calls.map(([name]) => name).sort());
   });
   test.each(calls)('%s needs a %s', async (_name, least, call) => {
@@ -163,6 +164,11 @@ describe('invitations', () => {
     await context.db.insert(schema.user).values({ id: other.id, name: other.name, email: other.email });
     await expect(people.acceptInvitation(context, other, token(link))).rejects.toThrow(/already used/);
     expect(await people.getInvitation(context, null, token(link))).toMatchObject({ state: 'used', family: '', from: '' });
+    // The person who used it can't come back in with it after being removed.
+    expect((await people.getInvitation(context, stranger, token(link))).state).toBe('joined');
+    await people.setRole(context, keeper, FAMILY, stranger.id, 'remove');
+    expect((await people.getInvitation(context, stranger, token(link))).state).toBe('used');
+    await expect(people.acceptInvitation(context, stranger, token(link))).rejects.toThrow(/already used/);
   });
   test('expire after 7 days', async () => {
     const { link } = await people.createInvitation(context, keeper, FAMILY, { role: 'reader' });
@@ -189,6 +195,8 @@ describe('reader links', () => {
     await expect(families.getReaderView(context, token)).resolves.toBeDefined();
     await families.setReaderLink(context, keeper, FAMILY, false);
     await expect(families.getReaderView(context, token)).rejects.toThrow(/turned off/);
+    await expect(families.getReaderVersion(context, token)).rejects.toThrow(/turned off/);
+    await expect(families.readerFamily(context, token)).rejects.toThrow(/turned off/);
     const again = await families.setReaderLink(context, keeper, FAMILY, true);
     expect(again.token).not.toBe(token);
     await expect(families.getReaderView(context, token)).rejects.toThrow();
@@ -234,6 +242,16 @@ describe('2 relatives changing the same person', () => {
     await save(aunt, nickname(secret, 'ruth-bell', 'Ruthie'), 'Added a nickname for Ruth');
     const { changes } = await families.listChanges(context, keeper, FAMILY);
     expect(changes[0]).toMatchObject({ byName: 'Aunt', at: context.now.getTime(), summary: 'Added a nickname for Ruth', ops: [{ was: { nickname: '' }, set: { nickname: 'Ruthie' } }] });
+  });
+  test('the keeper sees who added a person', async () => {
+    const { link } = await people.createInvitation(context, keeper, FAMILY, { role: 'relative' });
+    await people.acceptInvitation(context, stranger, link.split('/').pop());
+    const op = addOp('person', blank('person', { given: 'Rozsa' }));
+    await save(stranger, [op], 'Added Rozsa');
+    await save(aunt, [{ table: 'person', id: op.id, set: { nickname: 'Rosie' }, was: { nickname: '' } }]);
+    expect(await families.getAdder(context, keeper, FAMILY, op.id)).toEqual({ adder: { by: stranger.id, byName: 'Stranger', at: context.now.getTime() } });
+    expect(await families.getAdder(context, keeper, FAMILY, 'peg-varga')).toEqual({ adder: null });
+    expect((await families.listChanges(context, keeper, FAMILY)).changes[1]).toMatchObject({ byName: 'Stranger', summary: 'Added Rozsa' });
   });
   test('sending the same save twice counts once', async () => {
     const input = { id: newId(), summary: 'Once', ops: nickname(secret, 'ruth-bell', 'Ruthie') };

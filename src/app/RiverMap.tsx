@@ -6,9 +6,10 @@ import { config } from '~/config';
 import { ageAt, formatAge } from '~/domain/dates';
 import { crossingsOf, linkShapes, regionKeys, shapeOf, traceLine, type LinkShape, type Shape } from '~/domain/draw';
 import { ancestorsOf, birthText, descendantsOf, fullName, lifespan, partnerIn, yearFrom, type Index } from '~/domain/family';
-import { bandAt, bend, yOf, type Band, type River } from '~/domain/layout';
+import { bandAt, yOf, type Band, type River } from '~/domain/layout';
 import { LIVING_NAME } from '~/domain/privacy';
 import type { Relation } from '~/domain/kin';
+import { above, acrossZoom, AXIS, besides, FOOT, SIDE, wholeZoom } from './fit';
 import { reducedMotion } from './motion';
 import { useMovingRiver, type Painting } from './moving';
 
@@ -33,6 +34,8 @@ type Props = {
   onChoose: (id: string) => void;
   onDry: (spot: DrySpot) => void;
   title: ReactNode;
+  /** The same, in 1 or 2 lines, while the whole river is in view. */
+  shortTitle: ReactNode;
   footer?: ReactNode;
   /** Buttons that sit on the river around the chosen person. */
   onAdd?: (kind: 'parent' | 'partner' | 'child' | 'sibling') => void;
@@ -41,10 +44,9 @@ type Props = {
   popoverAt?: string;
   /** Pixels on the right that a panel covers. */
   inset?: number;
+  /** A panel takes part of the height, as on phones. */
+  below?: boolean;
 };
-
-const AXIS = 62;
-const SIDE = 40;
 
 export function fillFor(keys: { region: string; fill: number }[], region: string): string {
   const key = keys.find((item) => item.region === region);
@@ -53,7 +55,7 @@ export function fillFor(keys: { region: string; fill: number }[], region: string
 
 type View = { left: number; top: number; width: number; height: number };
 
-export function RiverMap({ ref, index, river: target, chosen, relation, picking, year, onYear, onChoose, onDry, title, footer, onAdd, popover, popoverAt, inset = 0 }: Props) {
+export function RiverMap({ ref, index, river: target, chosen, relation, picking, year, onYear, onChoose, onDry, title, shortTitle, footer, onAdd, popover, popoverAt, inset = 0, below = false }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const place = useRef<Painting['place']['current']>({ zoom: 1, padTop: 0, padLeft: () => 0 });
@@ -70,38 +72,29 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   const { river, painted } = useMovingRiver(target, lit, painting);
   const titleRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [zoom, setZoom] = useState(1);
+  const [ownZoom, setZoom] = useState(1);
+  // While set, the zoom follows the window, so the whole river stays in view.
+  const [whole, setWhole] = useState(false);
   const [view, setView] = useState<View>({ left: 0, top: 0, width: 1440, height: 900 });
   const [titleBox, setTitleBox] = useState({ width: 420, height: 260 });
   const [current, setCurrent] = useState('');
 
   const keys = useMemo(() => regionKeys(target), [target]);
+  const small = view.width < 640;
+  const seenWidth = whole ? view.width - inset : view.width;
+  const titleTop = whole ? 14 : 24;
+  const titleSpot = useMemo(() => ({ ...titleBox, top: titleTop }), [titleBox, titleTop]);
+  const fitted = useMemo(() => (whole ? wholeZoom(target, { width: seenWidth, height: view.height }, titleSpot, small) : 0), [whole, target, seenWidth, view.height, titleSpot, small]);
+  const zoom = whole ? fitted : ownZoom;
   const worldWidth = (river.right - river.left) * zoom;
-  const sheet = Math.max(view.width, worldWidth + AXIS + SIDE);
-  const padFor = (some: River) => {
-    const width = (some.right - some.left) * zoom;
-    const full = Math.max(view.width, width + AXIS + SIDE);
-    return Math.max(AXIS, (full - width) / 2 + (full > width + AXIS + SIDE ? AXIS / 4 : 0));
-  };
+  const sheet = Math.max(seenWidth, worldWidth + AXIS + SIDE);
+  const padFor = (some: River) => besides(some, zoom, seenWidth);
   const padLeft = padFor(river);
   // A panel covers the edge of the map. Room to scroll keeps everything in reach.
   const total = sheet + inset;
-  const small = view.width < 640;
-  // The title sits in the blank corner of the sheet. The river starts below
-  // it only where the 2 would touch.
-  const padTop = useMemo(() => {
-    const edge = small ? Infinity : river.left + (titleBox.width + AXIS + 24 - padLeft) / zoom;
-    let first = Infinity;
-    for (const band of target.bands) {
-      band.x.forEach((x, k) => {
-        const y = (band.first + k) * target.step * target.yearHeight;
-        if (bend(x - band.w[k]! / 2, y) < edge) first = Math.min(first, y);
-      });
-    }
-    return Math.max(40, titleBox.height + 44 - (Number.isFinite(first) ? first * zoom : 0));
-  }, [target, river.left, titleBox, padLeft, zoom, small]);
+  const padTop = useMemo(() => above(target, zoom, padLeft, titleSpot, small, whole), [target, titleSpot, padLeft, zoom, small, whole]);
   const bottom = yOf(river, river.maxYear) * zoom;
-  const height = padTop + bottom + 24;
+  const height = Math.floor(padTop + bottom + FOOT);
   const X = useCallback((x: number) => (x - river.left) * zoom + padLeft, [river.left, zoom, padLeft]);
   const Y = useCallback((value: number) => yOf(river, value) * zoom + padTop, [river, zoom, padTop]);
 
@@ -109,7 +102,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   // First look: everything fits across on a big screen, and names stay
   // readable on a small one, with the source of the river in view.
   const placed = useRef(false);
-  const fitZoom = useCallback((width: number) => Math.min(1.25, (width - AXIS - SIDE) / Math.max(320, target.right - target.left)), [target]);
+  const fitZoom = useCallback((width: number) => acrossZoom(target, width), [target]);
   useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
@@ -127,7 +120,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     observer.observe(box);
     if (titleRef.current) observer.observe(titleRef.current);
     return () => observer.disconnect();
-  }, [fitZoom]);
+  }, [fitZoom, whole]);
 
   const centered = useRef(false);
   useEffect(() => {
@@ -160,6 +153,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     const py = atY ?? box.clientHeight / 2;
     anchor.current = { x: (box.scrollLeft + px - geometry.current.padLeft) / geometry.current.zoom, y: (box.scrollTop + py - geometry.current.padTop) / geometry.current.zoom, px, py };
     setZoom(clean);
+    setWhole(false);
   }, []);
   const anchor = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const settle = useCallback(() => {
@@ -173,8 +167,16 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   }, []);
   useLayoutEffect(() => {
     geometry.current = { zoom, padLeft, padTop };
-    settle();
-  }, [zoom, padLeft, padTop, settle]);
+    if (whole) scroller.current?.scrollTo(0, 0);
+    else settle();
+  }, [zoom, padLeft, padTop, whole, settle]);
+  // On a phone a panel takes half the height. The river keeps its size then,
+  // so the person just tapped doesn't shrink away.
+  useLayoutEffect(() => {
+    if (!whole || !below) return;
+    setZoom(geometry.current.zoom);
+    setWhole(false);
+  }, [whole, below]);
 
   // Adding someone older moves the top of the sheet. Keep the view still.
   const minYear = useRef(target.minYear);
@@ -253,16 +255,17 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
         const wide = box.clientWidth - covered.current - AXIS;
         const next = Math.min(1.1, Math.max(0.34, Math.min(wide / (x[1] - x[0]), (box.clientHeight - 40) / (y[1] - y[0]))));
         anchor.current = { x: (x[0] + x[1]) / 2 - target.left, y: (y[0] + y[1]) / 2, px: AXIS + wide / 2, py: box.clientHeight / 2 };
+        setWhole(false);
         if (next === geometry.current.zoom) settle();
         else setZoom(next);
       },
       zoomBy: (factor) => zoomAt(geometry.current.zoom * factor),
       fit: () => {
-        const box = scroller.current;
-        if (box) zoomAt(Math.min(fitZoom(box.clientWidth), (box.clientHeight - 60) / yOf(target, target.maxYear)));
+        anchor.current = null;
+        setWhole(true);
       }
     }),
-    [show, zoomAt, fitZoom, target, settle]
+    [show, zoomAt, target, settle]
   );
 
 
@@ -367,8 +370,8 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   return (
     <div ref={scroller} onScroll={onScroll} className='river-scroll relative h-full w-full bg-background print:hidden' data-river-scroll='' tabIndex={-1}>
       <div className={`left-0 z-[8] h-0 w-0 ${small ? 'sticky' : 'absolute top-0'}`}>
-        <div ref={titleRef} className='absolute top-6 bg-background w-[min(25rem,calc(100vw-3rem))]' style={{ left: small ? 20 : AXIS + 6 }}>
-          {title}
+        <div ref={titleRef} className={`absolute bg-background ${whole ? 'w-max max-w-[min(25rem,calc(100vw-2.5rem))]' : 'w-[min(25rem,calc(100vw-3rem))]'}`} style={{ left: small ? 20 : AXIS + 6, top: titleTop }}>
+          {whole ? shortTitle : title}
         </div>
       </div>
       <div className='relative' style={{ width: total, height }}>
@@ -391,6 +394,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
                 label={band.dryFor ? `${dryName(index, band.dryFor)}. Fill in.` : `${fullName(index.people.get(band.id))}, ${lifespan(index, band.id) || 'dates not known'}`}
                 state={band.id === chosen || relation?.path[relation.path.length - 1] === band.id ? 'chosen' : lit && !lit.has(band.id) ? 'pale' : 'plain'}
                 focusable={band.id === focusId}
+                hint={!band.dryFor && (shape(band).label?.size ?? 0) * zoom < 7.4}
                 onChoose={press}
                 onKey={key}
               />
@@ -415,7 +419,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
           {year !== null ? <YearMarks index={index} river={river} bands={visible} year={year} X={X} y={Y(year)} width={total} /> : null}
         </svg>
         <canvas ref={canvas} aria-hidden='true' className='pointer-events-none sticky top-0 left-0 z-[4] block' style={{ width: view.width, height: view.height, marginBottom: -view.height, visibility: painted ? 'visible' : 'hidden' }} />
-        <div className='pointer-events-none sticky left-0 z-[5] h-0 w-0' aria-hidden='true'>
+        <div className='pointer-events-none sticky left-0 z-[9] h-0 w-0' aria-hidden='true'>
           {decades.map((value) => (
             <span key={value} className='map-halo absolute left-3 -translate-y-1/2 bg-background px-1 font-heading text-[0.9375rem] leading-5' style={{ top: Y(value) }}>
               {value}
@@ -436,7 +440,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
           </div>
         ) : null}
       </div>
-      {footer ? <div className='sticky left-0' style={{ width: view.width }}>{footer}</div> : null}
+      {footer && !whole ? <div className='sticky left-0' style={{ width: view.width }}>{footer}</div> : null}
       <p id='river-keys' className='sr-only'>
         Use the arrow keys to move: up to a parent, down to a child, left and right to the streams beside it, and P to a partner. Press Enter to open a person. The List view has the same people as a nested list.
       </p>
@@ -460,11 +464,12 @@ export function dryName(index: Index, spot: DrySpot): string {
 }
 
 const Stream = memo(
-  function Stream({ shape, fills, label, state, focusable, onChoose, onKey }: { shape: Shape; fills: string; label: string; state: string; focusable: boolean; onChoose: (id: string) => void; onKey: (event: React.KeyboardEvent, id: string) => void }) {
+  function Stream({ shape, fills, label, state, focusable, hint, onChoose, onKey }: { shape: Shape; fills: string; label: string; state: string; focusable: boolean; hint: boolean; onChoose: (id: string) => void; onKey: (event: React.KeyboardEvent, id: string) => void }) {
     const pale = state === 'pale';
     const colors = fills.split('|');
     return (
       <g className='stream' role='button' aria-label={label} aria-pressed={state === 'chosen'} data-id={shape.id} data-state={state} tabIndex={focusable ? 0 : -1} onClick={() => onChoose(shape.id)} onKeyDown={(event) => onKey(event, shape.id)}>
+        {hint ? <title>{label}</title> : null}
         <path className='halo' d={shape.outline} />
         {shape.dry ? (
           <path className='drybed' d={shape.outline} />
@@ -567,10 +572,12 @@ function YearMarks({ index, river, bands, year, X, y, width }: { index: Index; r
     })
     .sort((a, b) => a.x - b.x);
   const ends: number[] = [];
+  // Zoomed far out, the ages would pile up. The panel beside the map has them all.
+  const room = marks.length < 4 || (marks[marks.length - 1]!.x - marks[0]!.x) / marks.length >= 14;
   return (
     <g aria-hidden='true'>
       <path d={`M0 ${y}H${width}`} stroke={config.colors.line} strokeWidth='2' />
-      {marks.map(({ id, x, text }) => {
+      {(room ? marks : []).map(({ id, x, text }) => {
         const half = text.length * 4 + 2;
         let row = ends.findIndex((end) => x - half > end);
         // Too many to read: the panel beside the map lists everyone.
@@ -614,7 +621,7 @@ function YearHandle({ year, river, y, alive, width, scroller, yearAt, onYear }: 
   };
   return (
     <div
-      className='absolute left-0 z-[6] h-8 -translate-y-1/2 cursor-ns-resize touch-none select-none'
+      className='absolute left-0 z-10 h-8 -translate-y-1/2 cursor-ns-resize touch-none select-none'
       style={{ top: y, width: '100%' }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);

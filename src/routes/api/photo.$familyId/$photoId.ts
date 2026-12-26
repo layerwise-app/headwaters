@@ -13,10 +13,12 @@ export const Route = createFileRoute('/api/photo/$familyId/$photoId')({
           ask: query.get('ask') ?? undefined
         });
         if (!file) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+        const shared = query.has('reader') || query.has('ask');
         return new Response(file.body, {
           headers: {
             'content-type': file.contentType,
-            'cache-control': 'private, max-age=600',
+            // A shared link can be turned off, so its photos aren't kept.
+            'cache-control': shared ? 'private, no-store' : 'private, max-age=600',
             'x-content-type-options': 'nosniff',
             'x-robots-tag': 'noindex',
             'content-security-policy': "default-src 'none'"

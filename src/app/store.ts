@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyOps, checkOps, undoOps, type Clash } from '~/domain/changes';
 import { newProblems } from '~/domain/rules';
 import { emptyFamily, newId, type Change, type Family, type Op, type Photo, type Role } from '~/domain/types';
-import { fetchChanges, fetchFamily, fetchVersion, sendChange, sendMe, sendName, sendPhoto, sendUndo } from '~/server/functions';
+import { fetchAdder, fetchChanges, fetchFamily, fetchVersion, sendChange, sendMe, sendName, sendPhoto, sendUndo } from '~/server/functions';
 import { readLocal, writeLocal, type LocalFamily } from './local';
 
 export type SaveReply = { ok: true; changeId: string } | { ok: false; message: string; clashes?: Clash[] };
@@ -19,6 +19,8 @@ export type Store = {
   save: (ops: Op[], summary: string) => Promise<SaveReply>;
   undo: (changeId: string, rest?: boolean) => Promise<SaveReply>;
   loadChanges: () => Promise<Change[]>;
+  /** Who added a person, where several people work on 1 river. */
+  loadAdder?: (personId: string) => Promise<{ byName: string; at: number } | null>;
   setMe: (personId: string) => void;
   rename: (name: string) => Promise<SaveReply>;
   photoUrl: (photo: Photo, small?: boolean) => string;
@@ -224,6 +226,11 @@ export function useServerStore(start: ServerFamily, userId: string): Store {
         const reply = await fetchChanges({ data: { familyId } });
         if (!reply.ok) throw new Error(reply.message);
         return reply.data.changes.map((change) => (change.by === userId ? { ...change, byName: 'You' } : change)) as Change[];
+      },
+      loadAdder: async (personId) => {
+        const reply = await fetchAdder({ data: { familyId, personId } });
+        const adder = reply.ok ? reply.data.adder : null;
+        return adder && { byName: adder.by === userId ? 'you' : adder.byName, at: adder.at };
       },
       setMe: (personId) => {
         put({ ...latest.current, me: personId });

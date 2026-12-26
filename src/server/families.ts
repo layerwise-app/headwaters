@@ -272,6 +272,23 @@ export async function listChanges(context: Context, actor: Actor | null, familyI
   return { changes: rows.map((row) => ({ ...changeOf(row), number: row.number })) };
 }
 
+/** Who put a person on the river. Nobody is named for people who were there from the start. */
+export async function getAdder(context: Context, actor: Actor | null, familyId: string, personId: string) {
+  await requireRole(context.db, actor, familyId, 'relative');
+  const [row] = await context.db
+    .select({ by: schema.change.userId, byName: schema.change.byName, at: schema.change.createdAt })
+    .from(schema.change)
+    .where(
+      and(
+        eq(schema.change.familyId, familyId),
+        sql`EXISTS (SELECT 1 FROM json_each(${schema.change.ops}) WHERE json_extract(value, '$.table') = 'person' AND json_extract(value, '$.id') = ${String(personId)} AND json_extract(value, '$.was') IS NULL)`
+      )
+    )
+    .orderBy(schema.change.number)
+    .limit(1);
+  return { adder: row ? { by: row.by ?? '', byName: row.byName, at: row.at.getTime() } : null };
+}
+
 export async function renameFamily(context: Context, actor: Actor | null, familyId: string, name: string) {
   await requireRole(context.db, actor, familyId, 'keeper');
   const clean = cleanText(String(name)).slice(0, 80);
@@ -320,9 +337,15 @@ async function familyByToken(db: Database, token: unknown): Promise<string> {
 
 /** What a reader link shows. Living people are taken out here, on the server. */
 export async function getReaderView(context: Context, token: unknown) {
-  const { family } = await loadFamily(context.db, await familyByToken(context.db, token));
+  const { family, version } = await loadFamily(context.db, await familyByToken(context.db, token));
   // The family's own ID would help nobody and could be tried elsewhere.
-  return { family: { ...redactLiving(family), id: 'reader' } };
+  return { family: { ...redactLiving(family), id: 'reader' }, version };
+}
+/** Asked every few seconds by an open page, so it closes soon after the link does. */
+export async function getReaderVersion(context: Context, token: unknown) {
+  const id = await familyByToken(context.db, token);
+  const [row] = await context.db.select({ version: schema.family.version }).from(schema.family).where(eq(schema.family.id, id));
+  return { version: row?.version ?? 0 };
 }
 export async function readerFamily(context: Context, token: unknown) {
   const id = await familyByToken(context.db, token);

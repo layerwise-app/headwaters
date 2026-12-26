@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '~/components/ui/button';
 import { config } from '~/config';
 import type { AddKind } from '~/domain/add';
@@ -6,9 +6,11 @@ import { contradicts, formatAge, formatDate, ageAt } from '~/domain/dates';
 import { birthText, firstName, fullName, lifespan, partnerIn, sortedEvents, type Index } from '~/domain/family';
 import { findGaps } from '~/domain/gaps';
 import { relationSentence } from '~/domain/kin';
+import { faceCrop, portraitOf, yearText } from '~/domain/portrait';
 import { LIVING_NAME } from '~/domain/privacy';
-import type { EventKind, FamilyEvent, ParentKind, ParentLink, Photo, Story, Union } from '~/domain/types';
+import type { EventKind, FamilyEvent, ParentKind, ParentLink, Mark, Photo, Story, Union } from '~/domain/types';
 import { AddForm } from './AddForm';
+import { reducedMotion } from './motion';
 import { EVENT_NAMES, EventForm, LinkForm, NamesForm, PhotoForm, StoryForm } from './PersonForms';
 import type { Store } from './store';
 
@@ -22,9 +24,11 @@ type Open =
   | { form: 'add'; kind: AddKind }
   | null;
 
-export function PersonPanel({ store, index, id, onOpen, onClosed, onTrace, onAsk, onAdded }: { store: Store; index: Index; id: string; onOpen: (id: string) => void; onClosed: () => void; onTrace: () => void; onAsk: (personId: string) => void; onAdded: (id: string) => void }) {
+export function PersonPanel({ store, index, id, phone = false, onOpen, onClosed, onTrace, onAsk, onAdded }: { store: Store; index: Index; id: string; phone?: boolean; onOpen: (id: string) => void; onClosed: () => void; onTrace: () => void; onAsk: (personId: string) => void; onAdded: (id: string) => void }) {
   const person = index.people.get(id);
   const [open, setOpen] = useState<Open>(null);
+  const [lost, setLost] = useState('');
+  const gallery = useRef<HTMLDivElement>(null);
   const gaps = useMemo(() => (store.canEdit ? findGaps(store.family).filter((gap) => gap.personId === id).slice(0, 4) : []), [store.canEdit, store.family, id]);
   if (!person) return <p className='p-5 text-sm'>This person isn't on the river any more.</p>;
   if (person.given === LIVING_NAME && !person.surname && (store.mode === 'sample' || !store.canEdit)) {
@@ -47,37 +51,61 @@ export function PersonPanel({ store, index, id, onOpen, onClosed, onTrace, onAsk
   const sources = [...new Set([...events, ...unions, ...parents].map((row) => row.sourceId).filter(Boolean))].map((key) => index.sources.get(key)).filter((source) => source !== undefined);
   const relation = store.me && store.me !== id && index.people.has(store.me) ? relationSentence(index, store.me, id, store.mode === 'sample' ? undefined : store.me) : '';
   const forms = { store, index, onClose: close };
+  const portrait = config.features.photos ? portraitOf(index, id) : null;
+  const face = portrait && portrait.photo.file !== lost ? portrait : null;
   const sensitive = person.birthSurname && person.birthSurname !== person.surname;
+
+  // A phone shows the name, the face, and the family first, and what to do after.
+  const late = Boolean(face && phone);
+  const actions = (
+    <div className={late ? 'mt-5 flex flex-wrap gap-2 border-t border-rule pt-4' : 'mt-4 flex flex-wrap gap-2'}>
+      <Button size='sm' variant='secondary' onClick={onTrace}>
+        Trace the way to…
+      </Button>
+      {can ? (
+        <Button size='sm' variant='outline' aria-expanded={open?.form === 'names'} onClick={() => setOpen(open?.form === 'names' ? null : { form: 'names' })}>
+          Change details
+        </Button>
+      ) : null}
+      {store.mode !== 'reader' && store.mode !== 'sample' && store.me !== id ? (
+        <Button size='sm' variant='ghost' onClick={() => store.setMe(id)}>
+          This is me
+        </Button>
+      ) : null}
+    </div>
+  );
+  const namesForm = open?.form === 'names' ? <NamesForm {...forms} key={id} person={person} onRemoved={onClosed} /> : null;
 
   return (
     <article aria-label={fullName(person)}>
-      <header className='px-5 pt-5 pb-4'>
-        <h2 className='font-heading text-[2rem] leading-[1.08] text-balance'>{fullName(person)}</h2>
-        {person.nativeName && person.nativeName !== fullName(person) ? <p className='mt-1 font-heading text-xl italic'>{person.nativeName}</p> : null}
-        <p className='mt-2 text-[0.9375rem]'>
-          {[lifespan(index, id), person.nickname && `called ${person.nickname}`, sensitive && `${person.birthSurname} at birth`].filter(Boolean).join(', ') || 'Dates not known yet'}
-        </p>
-        {relation ? <p className='mt-2 text-[0.9375rem]'>{relation}</p> : null}
-        <div className='mt-4 flex flex-wrap gap-2'>
-          <Button size='sm' variant='secondary' onClick={onTrace}>
-            Trace the way to…
-          </Button>
-          {can ? (
-            <Button size='sm' variant='outline' aria-expanded={open?.form === 'names'} onClick={() => setOpen(open?.form === 'names' ? null : { form: 'names' })}>
-              Change details
-            </Button>
-          ) : null}
-          {store.mode !== 'reader' && store.mode !== 'sample' && store.me !== id ? (
-            <Button size='sm' variant='ghost' onClick={() => store.setMe(id)}>
-              This is me
-            </Button>
-          ) : null}
+      <header className={face ? 'flex items-start justify-between gap-4 px-5 pt-3 pb-3 md:gap-5 md:pt-5 md:pb-4' : 'px-5 pt-5 pb-4'}>
+        <div className='min-w-0 flex-1'>
+          <h2 className='font-heading text-[2rem] leading-[1.08] text-balance'>{fullName(person)}</h2>
+          {person.nativeName && person.nativeName !== fullName(person) ? <p className='mt-1 font-heading text-xl italic'>{person.nativeName}</p> : null}
+          <p className='mt-2 text-[0.9375rem]'>
+            {[lifespan(index, id), person.nickname && `called ${person.nickname}`, sensitive && `${person.birthSurname} at birth`].filter(Boolean).join(', ') || 'Dates not known yet'}
+          </p>
+          {relation ? <p className='mt-2 text-[0.9375rem]'>{relation}</p> : null}
+          {late ? null : actions}
         </div>
+        {face ? (
+          <Portrait
+            store={store}
+            index={index}
+            {...face}
+            onLost={() => setLost(face.photo.file)}
+            onOpen={() => {
+              const figure = gallery.current?.querySelector<HTMLElement>(`[data-photo="${CSS.escape(face.photo.id)}"]`);
+              figure?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
+              figure?.focus({ preventScroll: true });
+            }}
+          />
+        ) : null}
       </header>
-      {open?.form === 'names' ? <NamesForm {...forms} key={id} person={person} onRemoved={onClosed} /> : null}
+      {late ? null : namesForm}
 
       <Section title='Family'>
-        <dl className='grid gap-3 text-[0.9375rem]'>
+        <dl className='grid gap-3 max-md:gap-2.5 text-[0.9375rem]'>
           <Group name='Parents'>
             {parents.map((link) => (
               <Relative key={link.id} index={index} id={link.parentId} note={PARENT_WORDS[link.kind]} onOpen={onOpen} onEdit={can ? () => setOpen({ form: 'link', link }) : undefined} />
@@ -109,7 +137,9 @@ export function PersonPanel({ store, index, id, onOpen, onClosed, onTrace, onAsk
             ))}
           </div>
         ) : null}
+        {late ? actions : null}
       </Section>
+      {late ? namesForm : null}
       {open?.form === 'link' ? <LinkForm {...forms} key={open.link?.id ?? open.union?.id} link={open.link} union={open.union} /> : null}
       {open?.form === 'add' ? (
         <div className='border-t border-border bg-muted px-5 py-5'>
@@ -137,7 +167,7 @@ export function PersonPanel({ store, index, id, onOpen, onClosed, onTrace, onAsk
       {config.features.photos && (photos.length || can) ? (
         <Section title='Photos' action={can ? <AddButton label='Add a photo' open={open?.form === 'photo' && !open.photo} onClick={() => setOpen(open?.form === 'photo' && !open.photo ? null : { form: 'photo' })} /> : null}>
           {photos.length ? (
-            <div className='grid gap-6'>
+            <div ref={gallery} className='grid gap-6'>
               {photos.map((photo) => (
                 <PhotoFigure key={photo.id} store={store} index={index} photo={photo} me={id} onOpen={onOpen} onEdit={can ? () => setOpen({ form: 'photo', photo }) : undefined} />
               ))}
@@ -191,14 +221,52 @@ export function PersonPanel({ store, index, id, onOpen, onClosed, onTrace, onAsk
           ) : null}
         </Section>
       ) : null}
+      {store.loadAdder ? <Adder key={id} load={store.loadAdder} id={id} /> : null}
     </article>
   );
 }
 
+/** The person's face beside their name. The whole photo is further down. */
+function Portrait({ store, index, photo, mark, onLost, onOpen }: { store: Store; index: Index; photo: Photo; mark: Mark; onLost: () => void; onOpen: () => void }) {
+  const crop = faceCrop(photo, mark, index.marksIn.get(photo.id) ?? []);
+  const year = yearText(photo.date);
+  return (
+    <figure className='w-[6.5rem] shrink-0 md:w-36'>
+      <button type='button' className='relative block aspect-[4/5] w-full overflow-hidden border border-border bg-muted' onClick={onOpen}>
+        <img
+          src={store.photoUrl(photo)}
+          alt={photo.alt || photo.caption || `A photo of ${fullName(index.people.get(mark.personId))}`}
+          decoding='async'
+          onError={onLost}
+          className='absolute block h-auto max-w-none'
+          style={{ width: `${100 / crop.width}%`, height: `${100 / crop.height}%`, left: `${(-crop.left / crop.width) * 100}%`, top: `${(-crop.top / crop.height) * 100}%` }}
+        />
+        <span className='sr-only'>. See the whole photo</span>
+      </button>
+      {year ? <figcaption className='mt-1 text-[0.8125rem] leading-snug text-muted-foreground'>{year}</figcaption> : null}
+    </figure>
+  );
+}
+
+const day = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+function Adder({ load, id }: { load: NonNullable<Store['loadAdder']>; id: string }) {
+  const [adder, setAdder] = useState<{ byName: string; at: number } | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    load(id).then((found) => !stopped && setAdder(found), () => {});
+    return () => {
+      stopped = true;
+    };
+    // Who added someone never changes, so 1 question is enough.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return adder ? <p className='field-note border-t border-border px-5 py-4'>{`Added by ${adder.byName}, ${day.format(adder.at)}`}</p> : null;
+}
+
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className='border-t border-border px-5 py-5'>
-      <div className='mb-3 flex items-baseline justify-between gap-3'>
+    <section className='border-t border-border px-5 py-5 max-md:py-4'>
+      <div className='mb-3 flex items-baseline justify-between gap-3 max-md:mb-2.5'>
         <h3 className='font-heading text-xl leading-none'>{title}</h3>
         {action}
       </div>
@@ -318,7 +386,7 @@ export function PhotoFigure({ store, index, photo, me, onOpen, onEdit }: { store
   const many = marks.length > 1;
   const missing = photo.file.startsWith('missing:') || broken;
   return (
-    <figure>
+    <figure data-photo={photo.id} tabIndex={-1} className='scroll-mt-3 outline-none'>
       {missing ? (
         <div className='grid place-items-center border border-dashed border-border px-4 py-10 text-center text-sm' style={{ aspectRatio: photo.width && photo.height ? `${photo.width}/${photo.height}` : '4/3', maxHeight: 220, width: '100%' }}>
           {photo.file.startsWith('missing:') ? 'This photo was named in a file, but the picture itself did not come along.' : 'This photo could not be loaded.'}
