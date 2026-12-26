@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { above, besides, FOOT, wholeZoom } from '~/app/fit';
+import { above, besides, FOOT, introFits, introShows, wholeZoom } from '~/app/fit';
 import { indexFamily } from '~/domain/family';
 import { layoutRiver, yOf } from '~/domain/layout';
 import { faceCrop, portraitOf, yearText } from '~/domain/portrait';
@@ -45,5 +45,28 @@ describe('portraits', () => {
   });
   test('the year keeps its doubt', () => {
     expect(['summer 2025', 'about 1908', 'December 22, 1886', 'before May 1938', 'between 1930 and 1935', '1930s', ''].map(yearText)).toEqual(['2025', 'about 1908', '1886', 'before 1938', 'between 1930 and 1935', 'the 1930s', '']);
+  });
+});
+
+describe('the intro steps aside', () => {
+  const first = { zoom: 1, first: 1, width: 1280, small: false, below: false };
+  test('it is full only in the first view, with room beside a panel', () => {
+    expect(introFits(first)).toBe(true);
+    expect(introFits({ ...first, width: 1280 - 408 })).toBe(true);
+    expect(introFits({ ...first, zoom: 0.8 })).toBe(false);
+    expect(introFits({ ...first, width: 768 - 408 })).toBe(false);
+    expect(introFits({ ...first, width: 390, small: true })).toBe(true);
+    expect(introFits({ ...first, width: 390, small: true, below: true })).toBe(false);
+  });
+  test('it is never cut by an edge, a panel, or the year line', () => {
+    const title = { left: 68, top: 24, width: 400, height: 260 };
+    const view = { left: 0, top: 0, width: 872, height: 624 };
+    expect(introShows(title, view, null)).toBe(true);
+    expect(introShows(title, { ...view, left: 69 }, null)).toBe(false);
+    expect(introShows(title, { ...view, top: 25 }, null)).toBe(false);
+    expect(introShows(title, { ...view, width: 460 }, null)).toBe(false);
+    expect(introShows(title, { ...view, height: 200 }, null)).toBe(false);
+    expect(introShows(title, view, 150)).toBe(false);
+    expect(introShows(title, view, 400)).toBe(true);
   });
 });

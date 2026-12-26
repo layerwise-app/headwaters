@@ -9,7 +9,7 @@ import { ancestorsOf, birthText, descendantsOf, fullName, lifespan, partnerIn, y
 import { bandAt, yOf, type Band, type River } from '~/domain/layout';
 import { LIVING_NAME } from '~/domain/privacy';
 import type { Relation } from '~/domain/kin';
-import { above, acrossZoom, AXIS, besides, FOOT, SIDE, wholeZoom } from './fit';
+import { above, acrossZoom, AXIS, besides, FOOT, introFits, introShows, SIDE, wholeZoom } from './fit';
 import { reducedMotion } from './motion';
 import { useMovingRiver, type Painting } from './moving';
 
@@ -34,7 +34,7 @@ type Props = {
   onChoose: (id: string) => void;
   onDry: (spot: DrySpot) => void;
   title: ReactNode;
-  /** The same, in 1 or 2 lines, while the whole river is in view. */
+  /** The same, in 1 or 2 lines, whenever the river is smaller than at first. */
   shortTitle: ReactNode;
   footer?: ReactNode;
   /** Buttons that sit on the river around the chosen person. */
@@ -77,22 +77,29 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   const [whole, setWhole] = useState(false);
   const [view, setView] = useState<View>({ left: 0, top: 0, width: 1440, height: 900 });
   const [titleBox, setTitleBox] = useState({ width: 420, height: 260 });
+  /** Where the sheet has been moved to, as far as the title needs to know. */
+  const [moved, setMoved] = useState({ left: 0, top: 0 });
+  const [firstZoom, setFirstZoom] = useState(0);
   const [current, setCurrent] = useState('');
 
   const keys = useMemo(() => regionKeys(target), [target]);
   const small = view.width < 640;
   const seenWidth = whole ? view.width - inset : view.width;
-  const titleTop = whole ? 14 : 24;
+  const full = !whole && introFits({ zoom: ownZoom, first: firstZoom, width: view.width - inset, small, below });
+  const titleTop = full ? 24 : 14;
   const titleSpot = useMemo(() => ({ ...titleBox, top: titleTop }), [titleBox, titleTop]);
   const fitted = useMemo(() => (whole ? wholeZoom(target, { width: seenWidth, height: view.height }, titleSpot, small) : 0), [whole, target, seenWidth, view.height, titleSpot, small]);
   const zoom = whole ? fitted : ownZoom;
   const worldWidth = (river.right - river.left) * zoom;
   const sheet = Math.max(seenWidth, worldWidth + AXIS + SIDE);
+  // A river wider than the window can be moved sideways, so all of it runs
+  // below the title, and the title stays where it is.
+  const pinned = small || (!whole && worldWidth + AXIS + SIDE > view.width + 1);
   const padFor = (some: River) => besides(some, zoom, seenWidth);
   const padLeft = padFor(river);
   // A panel covers the edge of the map. Room to scroll keeps everything in reach.
   const total = sheet + inset;
-  const padTop = useMemo(() => above(target, zoom, padLeft, titleSpot, small, whole), [target, titleSpot, padLeft, zoom, small, whole]);
+  const padTop = useMemo(() => above(target, zoom, padLeft, titleSpot, pinned, whole), [target, titleSpot, padLeft, zoom, pinned, whole]);
   const bottom = yOf(river, river.maxYear) * zoom;
   const height = Math.floor(padTop + bottom + FOOT);
   const X = useCallback((x: number) => (x - river.left) * zoom + padLeft, [river.left, zoom, padLeft]);
@@ -113,14 +120,16 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     };
     if (!placed.current) {
       placed.current = true;
-      setZoom(Math.max(0.86, fitZoom(box.clientWidth)));
+      const start = Math.max(0.86, fitZoom(box.clientWidth));
+      setZoom(start);
+      setFirstZoom(start);
     }
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     if (titleRef.current) observer.observe(titleRef.current);
     return () => observer.disconnect();
-  }, [fitZoom, whole]);
+  }, [fitZoom, full]);
 
   const centered = useRef(false);
   useEffect(() => {
@@ -140,6 +149,10 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
       pending.current = 0;
       const box = scroller.current;
       if (!box) return;
+      // Past the title, more scrolling changes nothing for it.
+      const left = Math.min(40, box.scrollLeft);
+      const top = Math.min(40, box.scrollTop);
+      setMoved((old) => (old.left === left && old.top === top ? old : { left, top }));
       // In a transition, so building new streams never holds up the scrolling.
       startTransition(() => setView((old) => (Math.abs(old.left - box.scrollLeft) > 200 || Math.abs(old.top - box.scrollTop) > 200 || (!box.scrollTop && old.top) ? { ...old, left: box.scrollLeft, top: box.scrollTop } : old)));
     });
@@ -166,9 +179,13 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     box.scrollTop = hold.y * now.zoom + now.padTop - hold.py;
   }, []);
   useLayoutEffect(() => {
+    const before = geometry.current;
+    const box = scroller.current;
     geometry.current = { zoom, padLeft, padTop };
-    if (whole) scroller.current?.scrollTo(0, 0);
-    else settle();
+    if (whole) box?.scrollTo(0, 0);
+    else if (anchor.current) settle();
+    // The title grew or shrank above the river. Keep the water still.
+    else if (box?.scrollTop && before.zoom === zoom && before.padTop !== padTop) box.scrollTop += padTop - before.padTop;
   }, [zoom, padLeft, padTop, whole, settle]);
   // On a phone a panel takes half the height. The river keeps its size then,
   // so the person just tapped doesn't shrink away.
@@ -364,14 +381,23 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
   const every = [10, 20, 50, 100].find((years) => years * river.yearHeight * zoom >= 34) ?? 100;
   const decades: number[] = [];
   for (let value = Math.ceil(river.minYear / every) * every; value <= river.maxYear; value += every) decades.push(value);
+  const titleLeft = small ? 20 : AXIS + 6;
+  const scrolls = small && full;
+  const shown = introShows(
+    { left: titleLeft, top: titleTop, ...titleBox },
+    { left: pinned ? 0 : moved.left ? titleLeft + 1 : 0, top: scrolls ? 0 : moved.top, width: view.width - inset, height: scrolls ? Infinity : view.height },
+    year === null ? null : Y(year)
+  );
+  // On a phone the years stand under the title, not beside it.
+  const clear = (value: number) => !small || !shown || Y(value) - 12 > titleTop + titleBox.height;
   const chosenBand = chosen && !relation ? river.byId.get(chosen) : undefined;
   const popoverBand = river.byId.get(popoverAt || chosen);
 
   return (
     <div ref={scroller} onScroll={onScroll} className='river-scroll relative h-full w-full bg-background print:hidden' data-river-scroll='' tabIndex={-1}>
-      <div className={`left-0 z-[8] h-0 w-0 ${small ? 'sticky' : 'absolute top-0'}`}>
-        <div ref={titleRef} className={`absolute bg-background ${whole ? 'w-max max-w-[min(25rem,calc(100vw-2.5rem))]' : 'w-[min(25rem,calc(100vw-3rem))]'}`} style={{ left: small ? 20 : AXIS + 6, top: titleTop }}>
-          {whole ? shortTitle : title}
+      <div className={`left-0 z-[8] h-0 w-0 ${pinned ? 'sticky' : 'absolute top-0'}`}>
+        <div ref={titleRef} data-title={shown ? 'shown' : 'aside'} className={`absolute bg-background transition-opacity duration-150 focus-within:opacity-100 motion-reduce:transition-none ${shown ? '' : 'pointer-events-none opacity-0'} ${full ? 'w-[min(25rem,calc(100vw-3rem))]' : 'w-max max-w-[min(25rem,calc(100vw-2.5rem))]'}`} style={{ left: titleLeft, top: titleTop }}>
+          {full ? title : shortTitle}
         </div>
       </div>
       <div className='relative' style={{ width: total, height }}>
@@ -420,7 +446,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
         </svg>
         <canvas ref={canvas} aria-hidden='true' className='pointer-events-none sticky top-0 left-0 z-[4] block' style={{ width: view.width, height: view.height, marginBottom: -view.height, visibility: painted ? 'visible' : 'hidden' }} />
         <div className='pointer-events-none sticky left-0 z-[9] h-0 w-0' aria-hidden='true'>
-          {decades.map((value) => (
+          {decades.filter(clear).map((value) => (
             <span key={value} className='map-halo absolute left-3 -translate-y-1/2 bg-background px-1 font-heading text-[0.9375rem] leading-5' style={{ top: Y(value) }}>
               {value}
             </span>

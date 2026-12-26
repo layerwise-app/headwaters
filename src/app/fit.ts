@@ -21,10 +21,11 @@ export function besides(river: River, zoom: number, width: number): number {
 }
 
 /** Space above the river. The title sits in the blank corner of the sheet, and
- * the river starts below it only where the 2 would touch. */
-export function above(river: River, zoom: number, padLeft: number, title: Title, small: boolean, whole = false): number {
+ * the river starts below it only where the 2 would touch, or all of it does
+ * when it is wider than the window and can be moved "under" the title. */
+export function above(river: River, zoom: number, padLeft: number, title: Title, under: boolean, whole = false): number {
   if (!river.bands.length) return title.top + title.height + 20;
-  const edge = small ? Infinity : river.left + (title.width + AXIS + 24 - padLeft) / zoom;
+  const edge = under ? Infinity : river.left + (title.width + AXIS + 24 - padLeft) / zoom;
   let first = Infinity;
   let source = Infinity;
   for (const band of river.bands) {
@@ -36,6 +37,26 @@ export function above(river: River, zoom: number, padLeft: number, title: Title,
   }
   const least = whole ? LEAST - source * zoom : 40;
   return Number.isFinite(first) ? Math.max(least, title.top + title.height + 20 - first * zoom) : least;
+}
+
+/** Width of the full title with its intro. Narrow windows make it narrower. */
+const INTRO = 400;
+
+/** The full intro belongs to the first view. Smaller than that, or where a
+ * panel takes its room, the name alone stands in the corner. */
+export function introFits(at: { zoom: number; first: number; width: number; small: boolean; below: boolean }): boolean {
+  if (at.below || at.zoom < at.first * 0.985) return false;
+  return at.small || AXIS + 6 + INTRO + 8 <= at.width;
+}
+
+export type Place = { left: number; top: number; width: number; height: number };
+
+/** False when an edge, a panel, or the year line would cut through the title.
+ * "width" and "height" of the view are what no panel covers. */
+export function introShows(title: Place, view: Place, line: number | null): boolean {
+  if (title.left < view.left || title.left + title.width > view.left + view.width) return false;
+  if (title.top < view.top || title.top + title.height > view.top + view.height) return false;
+  return line === null || line < title.top - 16 || line > title.top + title.height + 16;
 }
 
 export function acrossZoom(river: River, width: number): number {
