@@ -1,0 +1,8 @@
+[
+  {"id": "parish-register", "title": "Parish register, Tiszahalom", "kind": "Church book", "detail": "Volume 6, 1866 to 1912. Copied by hand by Rozália in 1974."},
+  {"id": "marriage-paper", "title": "Erzsébet's marriage paper", "kind": "Civil record", "detail": "Registry office, 1919. The clerk wrote down what she told him."},
+  {"id": "ship-list", "title": "Passenger lists, New York", "kind": "Ship list", "detail": "Mihály in 1920, Jozef in 1930. Both gave the same uncle's address, and no such uncle existed."},
+  {"id": "census", "title": "United States census, 1900", "kind": "Census", "detail": "Vesper, West Virginia, sheet 4. Amos is 31 and Lottie is crossed out."},
+  {"id": "mine-report", "title": "State mine inspector's report, 1925", "kind": "Government report", "detail": "Lists Walter Bell as a motorman, age 20."},
+  {"id": "relief-list", "title": "Halifax Relief Commission list", "kind": "Government report", "detail": "December 1917. The Corkum house is marked \"1 wall standing.\""}
+]

@@ -1,84 +1,74 @@
 /*
- * Design system: colors, fonts, spacing, radius, and shadows for this project.
- * Managed by Layerwise when the project uses a team design system; updates
- * replace this file. Put project-specific overrides in app.css.
+ * Headwaters design system: clean white paper, thin black lines, and 5 flat
+ * map colors. No radius, no shadows, no gradients. DESIGN.md explains the why;
+ * src/config.ts holds the same colors for posters and emails.
  */
 
-@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/libre-franklin';
+@import '@fontsource/old-standard-tt/latin-400.css';
+@import '@fontsource/old-standard-tt/latin-ext-400.css';
+@import '@fontsource/old-standard-tt/cyrillic-400.css';
+@import '@fontsource/old-standard-tt/latin-400-italic.css';
+@import '@fontsource/old-standard-tt/latin-ext-400-italic.css';
+@import '@fontsource/old-standard-tt/cyrillic-400-italic.css';
 
 :root {
-  --font-body: 'Outfit Variable', sans-serif;
-  --font-display: 'Outfit Variable', sans-serif;
+  --font-body: 'Libre Franklin Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Old Standard TT', 'Times New Roman', serif;
   --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-size: 1rem;
   --font-weight-body: 400;
-  --font-weight-heading: 600;
+  --font-weight-heading: 400;
   --letter-spacing: 0em;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(50% 0.134 242.749);
-  --primary-foreground: #fff;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --spacing: 0.25rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(50% 0.134 242.749);
-  --sidebar-primary-foreground: #fff;
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(74.6% 0.16 232.661);
-  --primary-foreground: oklch(29.3% 0.066 243.157);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(74.6% 0.16 232.661);
-  --sidebar-primary-foreground: oklch(29.3% 0.066 243.157);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  /* The map */
+  --map-brick: #dd7f66;
+  --map-blue: #a6cddc;
+  --map-ochre: #e3b04b;
+  --map-green: #8cbd9f;
+  --map-rose: #ecb0b4;
+  --map-line: #b5301c;
+  --rule: #c5ccc9;
+
+  --background: #ffffff;
+  --foreground: #15181a;
+  --card: #ffffff;
+  --card-foreground: #15181a;
+  --popover: #ffffff;
+  --popover-foreground: #15181a;
+  --primary: #15181a;
+  --primary-foreground: #ffffff;
+  --secondary: #e4eff3;
+  --secondary-foreground: #15181a;
+  --muted: #f1f3f2;
+  --muted-foreground: #4c5552;
+  --accent: #d5e7ee;
+  --accent-foreground: #15181a;
+  --destructive: #a82a17;
+  --border: #15181a;
+  --input: #15181a;
+  --ring: #0b5c7d;
+  --chart-1: #dd7f66;
+  --chart-2: #a6cddc;
+  --chart-3: #e3b04b;
+  --chart-4: #8cbd9f;
+  --chart-5: #ecb0b4;
+  --radius: 0rem;
+  --spacing: 0.25rem;
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #15181a;
+  --sidebar-primary: #15181a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #d5e7ee;
+  --sidebar-accent-foreground: #15181a;
+  --sidebar-border: #15181a;
+  --sidebar-ring: #0b5c7d;
 }

@@ -34,7 +34,12 @@ export const Route = createRootRouteWithContext<{
         : []),
       ...seo({ title: site.name, description: site.description }).meta
     ],
-    links: [{ rel: 'icon', href: '/favicon.ico' }]
+    links: [
+      { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+      { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' }
+    ]
   }),
   errorComponent: (props) => (
     <RootDocument>
@@ -62,13 +67,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <ThemeProvider
           attribute='class'
-          defaultTheme='system'
-          enableSystem
-          disableTransitionOnChange
+          forcedTheme='light'
+          enableSystem={false}
         >
           <TooltipProvider>
             {children}
-            <Toaster />
+            <Toaster position='bottom-center' offset={56} mobileOffset={64} />
           </TooltipProvider>
         </ThemeProvider>
         <Scripts />

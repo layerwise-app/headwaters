@@ -37,11 +37,16 @@
 
 @layer base {
   html {
-    color-scheme: light dark;
+    color-scheme: light;
   }
 
-  .using-mouse * {
-    outline: none !important;
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--map-ochre);
+    color: var(--foreground);
   }
 }
 
@@ -71,34 +76,21 @@
   --font-weight-normal: var(--font-weight-body, 400);
   --font-weight-semibold: var(--font-weight-heading, 600);
   --font-weight-bold: max(700, var(--font-weight-heading, 600));
-  --shadow-2xs: var(--shadow-2xs, 0 1px rgb(0 0 0 / 0.05));
-  --shadow-xs: var(--shadow-xs, 0 1px 2px 0 rgb(0 0 0 / 0.05));
-  --shadow-sm: var(
-    --shadow-sm,
-    0 1px 3px 0 rgb(0 0 0 / 0.1),
-    0 1px 2px -1px rgb(0 0 0 / 0.1)
-  );
-  --shadow: var(
-    --shadow,
-    0 1px 3px 0 rgb(0 0 0 / 0.1),
-    0 1px 2px -1px rgb(0 0 0 / 0.1)
-  );
-  --shadow-md: var(
-    --shadow-md,
-    0 4px 6px -1px rgb(0 0 0 / 0.1),
-    0 2px 4px -2px rgb(0 0 0 / 0.1)
-  );
-  --shadow-lg: var(
-    --shadow-lg,
-    0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1)
-  );
-  --shadow-xl: var(
-    --shadow-xl,
-    0 20px 25px -5px rgb(0 0 0 / 0.1),
-    0 8px 10px -6px rgb(0 0 0 / 0.1)
-  );
-  --shadow-2xl: var(--shadow-2xl, 0 25px 50px -12px rgb(0 0 0 / 0.25));
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
+  --color-brick: var(--map-brick);
+  --color-blue: var(--map-blue);
+  --color-ochre: var(--map-ochre);
+  --color-green: var(--map-green);
+  --color-rose: var(--map-rose);
+  --color-line: var(--map-line);
+  --color-rule: var(--rule);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -137,4 +129,169 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* The river map. Fills and strokes come from the shape's own classes. */
+@layer components {
+  .river-scroll {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--rule) transparent;
+  }
+  .stream {
+    cursor: pointer;
+    outline: none;
+  }
+  .stream .water {
+    transition: fill 260ms ease;
+  }
+  .stream .bank {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 0.9;
+    transition: stroke 260ms ease;
+  }
+  .stream .flow {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 0.5;
+  }
+  .stream .dashed {
+    stroke-dasharray: 3 2.5;
+  }
+  .stream .halo {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 10;
+    stroke-linejoin: round;
+  }
+  .stream:hover .bank {
+    stroke-width: 2;
+  }
+  .stream:focus-visible .halo {
+    stroke: var(--ring);
+    stroke-width: 5;
+  }
+  .stream[data-state='chosen'] .bank {
+    stroke-width: 2.6;
+  }
+  .stream[data-state='pale'] .bank {
+    stroke: #c3c9c7;
+  }
+  .stream[data-state='pale'] .flow {
+    stroke: none;
+  }
+  .stream-name {
+    font-family: var(--font-display);
+    font-style: italic;
+    fill: var(--foreground);
+    pointer-events: none;
+    user-select: none;
+  }
+  .stream-name[data-state='pale'] {
+    fill: #5f6865;
+  }
+  .stream-dates {
+    font-style: normal;
+  }
+  .drybed {
+    fill: var(--background);
+    stroke: var(--foreground);
+    stroke-width: 1;
+    stroke-dasharray: 5 4;
+  }
+  .stream:hover .drybed,
+  .stream:focus-visible .drybed {
+    fill: var(--accent);
+  }
+  .map-halo {
+    paint-order: stroke;
+    stroke: var(--background);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .trace-line {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    animation: trace 1400ms ease-in-out both;
+  }
+  .trace-case {
+    stroke: var(--background);
+    stroke-width: 9;
+  }
+  .field-note {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+  .link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-sonner-toast],
+[data-sonner-toast] [data-button] {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+[data-sonner-toast] [data-button] {
+  height: 2rem !important;
+  padding: 0 0.75rem !important;
+}
+
+/* On paper, only the poster exists. */
+.print-root {
+  display: none;
+}
+@media print {
+  body.printing > *:not(.print-root) {
+    display: none !important;
+  }
+  body.printing .print-root {
+    display: block;
+  }
+  .print-root {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-sheet {
+    break-after: page;
+    break-inside: avoid;
+    display: block;
+    overflow: hidden;
+  }
+  .print-sheet:last-child {
+    break-after: auto;
+  }
 }
