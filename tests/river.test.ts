@@ -103,9 +103,11 @@ test('an unknown parent is a dry bed, and naming them fills it', () => {
 
 test('1,000 people are laid out in under 2.5 seconds', () => {
   const family = randomFamily(42, 1000);
-  const start = performance.now();
+  // Processor time, so other programs on the computer don't count.
+  const start = process.cpuUsage();
   const river = layoutRiver(family, { now: 2026.9 });
-  const took = performance.now() - start;
+  const spent = process.cpuUsage(start);
+  const took = (spent.user + spent.system) / 1000;
   expect(river.bands.filter((band) => !band.dry)).toHaveLength(1000);
   expect(crossings(river)).toEqual([]);
   expect(took).toBeLessThan(2500);

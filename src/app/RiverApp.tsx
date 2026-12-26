@@ -297,7 +297,7 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
                 onDry={onDry}
                 title={
                   <>
-                    <h1 className='font-heading text-[2.375rem] leading-[1.02] text-balance md:text-[2.625rem]'>{family.name}</h1>
+                    <h1 className='font-heading text-[2.375rem] leading-[1.02] text-balance md:text-[2.625rem]'>{family.name.replaceAll('-', '-\u2060')}</h1>
                     <div className='mt-3 text-[0.9375rem] leading-relaxed'>{intro}</div>
                     <MapKey keys={keys} river={river} colors={colors} className='mt-4 md:hidden' />
                   </>
@@ -317,7 +317,7 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
           )}
         </main>
         {side ? (
-          <aside aria-label={sideName ? `Details: ${sideName}` : 'Details'} data-side='' tabIndex={-1} className={`flex outline-none h-[58%] shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
+          <aside aria-label={sideName ? `Details: ${sideName}` : 'Details'} data-side='' tabIndex={-1} className={`flex outline-none h-[58%] shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' || !river.bands.length ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
             <div className='flex h-11 shrink-0 items-center justify-between gap-3 border-b border-rule pl-5'>
               <span className='truncate text-[0.8125rem] text-muted-foreground'>{sideName}</span>
               <Button variant='ghost' className='h-full px-4 text-[0.8125rem] focus-visible:-outline-offset-3' onClick={closePanel}>
