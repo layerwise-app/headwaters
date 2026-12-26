@@ -283,7 +283,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     top: (view.top - margin - padTop) / zoom,
     bottom: (view.top + view.height + margin - padTop) / zoom
   };
-  const focusId = target.byId.has(current) ? current : target.byId.has(chosen) ? chosen : (target.bands.find((band) => !band.dry)?.id ?? '');
+  const focusId = target.byId.has(current) ? current : target.byId.has(chosen) ? chosen : oldest(target);
   const visible = river.bands.filter((band) => {
     if (band.id === focusId) return true;
     const y1 = band.first * river.step * river.yearHeight;
@@ -330,11 +330,14 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
     else if (event.key === 'ArrowLeft') next = beside(-1);
     else if (event.key === 'ArrowRight') next = beside(1);
     else if (event.key === 'p') next = partners[0] ?? '';
-    else if (event.key === 'Home') next = target.bands.find((item) => !item.dry)?.id ?? '';
+    else if (event.key === 'Home') next = oldest(target);
     else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (band.dryFor) onDry(band.dryFor);
       else onChoose(id);
+      setCurrent(id);
+      // Someone using the keyboard goes on reading in the panel. Escape brings them back.
+      setTimeout(() => document.querySelector<HTMLElement>('[data-side]')?.focus(), 60);
       return;
     } else return;
     event.preventDefault();
@@ -379,7 +382,7 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
           {decades.map((value) => (
             <path key={value} d={`M${AXIS - 8} ${Math.round(Y(value)) + 0.5}H${total}`} stroke='#c5ccc9' strokeWidth='1' />
           ))}
-          <g transform={`translate(${padLeft - river.left * zoom} ${padTop}) scale(${zoom})`} data-picking={picking || undefined} visibility={painted ? 'hidden' : undefined}>
+          <g transform={`translate(${padLeft - river.left * zoom} ${padTop}) scale(${zoom})`} data-picking={picking || undefined} opacity={painted ? 0 : undefined}>
             {visible.map((band) => (
               <Stream
                 key={band.id}
@@ -439,6 +442,13 @@ export function RiverMap({ ref, index, river: target, chosen, relation, picking,
       </p>
     </div>
   );
+}
+
+/** Where the keyboard enters the river: its source. */
+function oldest(river: River): string {
+  let first: Band | undefined;
+  for (const band of river.bands) if (!band.dry && (!first || band.from < first.from)) first = band;
+  return first?.id ?? '';
 }
 
 export function dryName(index: Index, spot: DrySpot): string {

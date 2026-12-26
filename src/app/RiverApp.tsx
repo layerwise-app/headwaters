@@ -127,7 +127,10 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const typing = event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
-      if (event.key === 'Escape' && !document.querySelector('[role=menu]')) closePanel();
+      if (event.key === 'Escape' && !document.querySelector('[role=menu]')) {
+        closePanel();
+        if (chosen && document.activeElement?.closest('[data-side]')) map.current?.show(chosen, true);
+      }
       if (typing) return;
       if (event.key === '/') {
         event.preventDefault();
@@ -314,7 +317,7 @@ export function RiverApp({ store, search, onSearch, account, intro, footer, empt
           )}
         </main>
         {side ? (
-          <aside aria-label='Details' className={`flex h-[58%] shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
+          <aside aria-label={sideName ? `Details: ${sideName}` : 'Details'} data-side='' tabIndex={-1} className={`flex outline-none h-[58%] shrink-0 flex-col border-t border-border bg-background max-md:relative md:h-full md:w-[25.5rem] md:border-t-0 md:border-l ${view === 'list' ? 'md:relative' : 'md:absolute md:inset-y-0 md:right-0 md:z-20'}`}>
             <div className='flex h-11 shrink-0 items-center justify-between gap-3 border-b border-rule pl-5'>
               <span className='truncate text-[0.8125rem] text-muted-foreground'>{sideName}</span>
               <Button variant='ghost' className='h-full px-4 text-[0.8125rem] focus-visible:-outline-offset-3' onClick={closePanel}>

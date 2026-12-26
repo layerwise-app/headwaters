@@ -53,7 +53,7 @@ Open `src/sample/people.json` and find the person. This is Vernon Bell:
 {"id": "vernon-bell", "given": "Vernon", "surname": "Bell", "sex": "male", "born": "1929 @ Vesper, West Virginia", "died": "2015 @ Oakland, California", "parents": ["clarence-bell", "lucille-tate"], "events": ["residence: 1949 @ Oakland, California", "occupation: 1949 @ Oakland, California -- Sleeping car porter"]}
 ```
 
-Change `given`, `surname`, and the rest as you like. Keep the `id`, because parents, unions, stories, and photos point to it.
+Change `given`, `surname`, and the rest as you like. Keep the `id`, because parents, unions, stories, and photos point to it. Stories and captions also mention people by name in their text, so search `src/sample` for the old name.
 
 | Field | What to write |
 | --- | --- |
@@ -86,7 +86,7 @@ The story, in as many paragraphs as it needs.
 - `unions.json`: who was together, when, and how it ended.
 - `places.json`: places with the `region` that gives them a color.
 - `sources.json`: where facts come from.
-- `photos.json`: photos with alt text and the people in them. The 2 numbers after a person are where their face is, from 0 to 1 across and down. Put 2 files in `public/sample`: `name.webp`, up to 1,000 px wide, and `name-small.webp`, the same picture 320 px on its longer side.
+- `photos.json`: photos with alt text and the people in them. The 2 numbers after a person are where their face is, from 0 to 1 across and down. Put 2 files in `public/sample`: `name.webp`, up to 1,000 px wide, and `name-small.webp`, the same picture 360 px on its longer side.
 
 The tests check the number of people and stories in the sample. Change those numbers in `tests/family.test.ts` when you add or remove any.
 
